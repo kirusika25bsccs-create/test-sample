@@ -46,6 +46,7 @@ interface AppContextValue {
   setGlobalSearch: (q: string) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
   setBusDelay: (busId: string, delayMinutes: number | null) => boolean;
+  sendEmergencySos: (busId: string, driverId: string) => boolean;
   saveRoute: (route: BusRoute, originalId?: string) => boolean;
   deleteRoute: (routeId: string) => boolean;
   saveStudent: (student: Student, originalId?: string) => boolean;
@@ -252,6 +253,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
+    return true;
+  };
+
+  const sendEmergencySos = (busId: string, driverId: string): boolean => {
+    const bus = buses.find((item) => item.id === busId);
+    const driver = drivers.find((item) => item.id === driverId);
+    const route = bus ? routes.find((item) => item.id === bus.routeId) : undefined;
+    const hasActiveSos = alerts.some(
+      (alert) => alert.category === 'emergency' && alert.busId === busId && !alert.resolved
+    );
+    if (!bus || !driver || !route || bus.driverId !== driver.id || hasActiveSos) return false;
+
+    createAlert(
+      `Emergency SOS — ${bus.number}`,
+      `${driver.name} sent an emergency SOS for ${bus.number} on ${route.code}. Last known location: ${bus.nextStopName} (${Math.round(bus.routeProgress * 100)}% along the route).`,
+      'emergency',
+      route.code,
+      bus.id
+    );
     return true;
   };
 
@@ -738,6 +758,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setGlobalSearch,
         updateStudentStatus,
         setBusDelay,
+        sendEmergencySos,
         saveRoute,
         deleteRoute,
         saveStudent,

@@ -19,6 +19,7 @@ import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Modal } from '@/components/ui/Modal';
 import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import { StatCard } from '@/components/ui/StatCard';
 import { getBusStatusMeta, getLocalDateString, getStudentStatusMeta } from '@/utils/format';
@@ -48,14 +49,24 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
     tripSessions,
     transitionTripStatus,
     setBusDelay,
+    alerts,
+    sendEmergencySos,
   } = useApp();
   const [tripActionError, setTripActionError] = useState('');
   const [delayActionError, setDelayActionError] = useState('');
+  const [sosConfirmationOpen, setSosConfirmationOpen] = useState(false);
+  const [sosError, setSosError] = useState('');
   const driver = drivers.find(
     (item) => item.email.toLowerCase() === driverEmail.trim().toLowerCase()
   );
   const bus = driver ? buses.find((item) => item.id === driver.assignedBusId) : undefined;
   const route = bus ? routes.find((item) => item.id === bus.routeId) : undefined;
+  const hasActiveSos = Boolean(
+    bus &&
+      alerts.some(
+        (alert) => alert.category === 'emergency' && alert.busId === bus.id && !alert.resolved
+      )
+  );
 
   if (!driver || !bus || !route) {
     const message = !driver
@@ -133,6 +144,14 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
     if (!setBusDelay(bus.id, nextDelayMinutes)) {
       setDelayActionError('The bus delay could not be updated. Refresh and try again.');
     }
+  };
+  const confirmEmergencySos = () => {
+    setSosError('');
+    if (!sendEmergencySos(bus.id, driver.id)) {
+      setSosError('The SOS could not be sent. An active alert may already exist for this bus.');
+      return;
+    }
+    setSosConfirmationOpen(false);
   };
   const tripStatusLabel = {
     'not-started': 'Ready to start',
@@ -274,6 +293,28 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
               {delayActionError && (
                 <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
                   {delayActionError}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={hasActiveSos}
+                  onClick={() => {
+                    setSosError('');
+                    setSosConfirmationOpen(true);
+                  }}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {hasActiveSos ? 'SOS alert active' : 'Emergency SOS'}
+                </Button>
+                <span className="text-[11px] text-slate-500">
+                  Sends an in-app critical alert to dispatch and this bus’s parents.
+                </span>
+              </div>
+              {hasActiveSos && (
+                <p role="status" className="mt-2 text-xs font-semibold text-rose-700">
+                  School dispatch and registered parents have an active SOS alert.
                 </p>
               )}
               <div className="mt-5">
@@ -694,6 +735,39 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
           </Card>
         </section>
       </main>
+      <Modal
+        open={sosConfirmationOpen}
+        onClose={() => setSosConfirmationOpen(false)}
+        title="Send emergency SOS?"
+        subtitle="This will alert school dispatch and parents registered to this bus."
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+            <p className="font-semibold">{bus.number} · {route.code}</p>
+            <p className="mt-1 text-xs leading-5">
+              Last known location: {bus.nextStopName} · {Math.round(bus.routeProgress * 100)}% route progress.
+            </p>
+            <p className="mt-2 text-xs leading-5">
+              This demo sends an in-app alert only; it does not contact emergency services.
+            </p>
+          </div>
+          {sosError && (
+            <p role="alert" className="text-xs font-medium text-rose-700">
+              {sosError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setSosConfirmationOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirmEmergencySos}>
+              <AlertTriangle className="h-4 w-4" />
+              Send SOS alert
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

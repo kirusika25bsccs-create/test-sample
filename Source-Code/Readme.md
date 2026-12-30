@@ -35,7 +35,7 @@ Source-Code/
     └── utils/                # Status styling, ETA formatting & SVG path math
 ```
 
-Student QR passes use unique 128-bit browser-generated tokens and contain no student profile data. Parent attendance and bus-delay notifications update live across open app tabs. The demo persists alerts locally; production deployments should verify QR scans and deliver notifications through an authenticated server.
+Student QR passes use unique 128-bit browser-generated tokens and contain no student profile data. Parent attendance, bus-delay, and driver SOS alerts update live across open app tabs. The demo persists alerts locally; production deployments should verify QR scans and deliver notifications through an authenticated server.
 
 ## Scripts
 
