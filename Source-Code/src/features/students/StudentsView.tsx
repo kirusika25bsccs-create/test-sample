@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { QrBoardingScanner } from '@/features/students/QrBoardingScanner';
 import { StudentFormModal } from '@/features/students/StudentFormModal';
+import { StudentQrPass } from '@/features/students/StudentQrPass';
 import type { Student, StudentStatus } from '@/types';
 import { getStudentStatusMeta } from '@/utils/format';
 
@@ -30,6 +31,7 @@ const STATUS_OPTIONS: Array<{ value: StudentStatus; label: string }> = [
 export function StudentsView() {
   const {
     students,
+    qrCodeError,
     routes,
     buses,
     settings,
@@ -104,16 +106,22 @@ export function StudentsView() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" size="sm" onClick={() => setScanAction('boarded')}>
+          <Button variant="primary" size="sm" onClick={() => setScanAction('boarded')} disabled={Boolean(qrCodeError)}>
             <BusFront className="h-4 w-4" />
             Scan Boarding QR
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setScanAction('dropped-off')}>
+          <Button variant="secondary" size="sm" onClick={() => setScanAction('dropped-off')} disabled={Boolean(qrCodeError)}>
             <QrCode className="h-4 w-4" />
             Scan Drop-off QR
           </Button>
         </div>
       </Card>
+
+      {qrCodeError && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          Secure student QR codes are unavailable: {qrCodeError}
+        </p>
+      )}
 
       {/* Quick count chips */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -379,6 +387,16 @@ export function StudentsView() {
               </Badge>
             </div>
 
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
+              <StudentQrPass studentName={activeStudent.name} pickupCode={activeStudent.pickupCode} />
+              <div className="text-center sm:text-left">
+                <p className="text-sm font-bold text-navy-950">Student boarding pass</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Scan this QR for boarding or drop-off verification. The QR contains only a unique random token.
+                </p>
+              </div>
+            </div>
+
             <div className="space-y-2.5 rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Primary Guardian
@@ -426,6 +444,7 @@ export function StudentsView() {
           buses={buses}
           routes={routes}
           students={students}
+          qrCodeError={qrCodeError}
           schoolName={settings.schoolName}
           student={editingStudent}
           onClose={closeStudentForm}
@@ -489,6 +508,7 @@ export function StudentsView() {
         <QrBoardingScanner
           action={scanAction}
           students={students}
+          qrCodeError={qrCodeError}
           onClose={() => setScanAction(null)}
           onUpdateStatus={updateStudentStatus}
         />

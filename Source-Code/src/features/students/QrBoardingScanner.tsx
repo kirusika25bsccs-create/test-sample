@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import type { Student, StudentStatus } from '@/types';
 import { getStudentStatusMeta } from '@/utils/format';
+import { isSecureStudentQrCode, readStudentQrCode } from '@/utils/studentQr';
 
 interface NativeQrDetector {
   detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>>;
@@ -32,6 +33,7 @@ type ScanAction = Extract<StudentStatus, 'boarded' | 'dropped-off'>;
 interface QrBoardingScannerProps {
   action: ScanAction;
   students: Student[];
+  qrCodeError: string;
   onClose: () => void;
   onUpdateStatus: (studentId: string, status: StudentStatus) => void;
 }
@@ -51,6 +53,7 @@ function formatTripDate(dateValue?: string): string {
 export function QrBoardingScanner({
   action,
   students,
+  qrCodeError,
   onClose,
   onUpdateStatus,
 }: QrBoardingScannerProps) {
@@ -175,8 +178,25 @@ export function QrBoardingScanner({
     event.preventDefault();
     setFeedback(null);
     setVerifiedStudentId(null);
-    const normalizedCode = qrValue.trim().toUpperCase();
-    const student = students.find((item) => item.pickupCode.toUpperCase() === normalizedCode);
+    if (qrCodeError) {
+      setFeedback({ tone: 'error', message: qrCodeError });
+      return;
+    }
+
+    const normalizedCode = readStudentQrCode(qrValue);
+    if (!isSecureStudentQrCode(normalizedCode)) {
+      setFeedback({ tone: 'error', message: 'That is not a valid secure SchoolRide student QR code.' });
+      return;
+    }
+
+    const matchingStudents = students.filter(
+      (item) => item.pickupCode.trim().toUpperCase() === normalizedCode
+    );
+    if (matchingStudents.length > 1) {
+      setFeedback({ tone: 'error', message: 'This QR code is assigned to multiple students. Ask an administrator to resolve it.' });
+      return;
+    }
+    const student = matchingStudents[0];
 
     if (!student) {
       setFeedback({ tone: 'error', message: 'No student matches that QR or pickup code.' });
@@ -228,6 +248,11 @@ export function QrBoardingScanner({
       maxWidth="lg"
     >
       <div className="max-h-[70vh] space-y-4 overflow-y-auto">
+        {qrCodeError && (
+          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            {qrCodeError}
+          </p>
+        )}
         <div className="grid gap-4 md:grid-cols-[1.05fr_0.95fr]">
           <div className="relative flex min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-navy-950">
             <video
@@ -268,7 +293,7 @@ export function QrBoardingScanner({
                 Stop camera
               </Button>
             ) : (
-              <Button variant="primary" onClick={() => void startCamera()}>
+              <Button variant="primary" onClick={() => void startCamera()} disabled={Boolean(qrCodeError)}>
                 <Camera className="h-4 w-4" />
                 Start camera scanner
               </Button>
@@ -298,10 +323,10 @@ export function QrBoardingScanner({
                 setVerifiedStudentId(null);
               }}
               autoComplete="off"
-              placeholder="Example: SR-4021"
+              placeholder="Example: SR1-…"
               className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-sm text-navy-950 outline-none transition placeholder:font-sans placeholder:text-slate-400 focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
             />
-            <Button type="submit" variant="amber" disabled={!qrValue.trim()}>
+            <Button type="submit" variant="amber" disabled={!qrValue.trim() || Boolean(qrCodeError)}>
               <UserRoundCheck className="h-4 w-4" />
               {confirmButtonLabel}
             </Button>

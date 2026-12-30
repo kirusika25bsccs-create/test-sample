@@ -29,11 +29,13 @@ Source-Code/
     │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations
     │   ├── routes/           # Route schedule, stop management & pickup/drop-off times
     │   ├── settings/         # Campus profile, thresholds & simulation preferences
-    │   └── students/         # Student management, parent contacts & QR boarding/drop-off verification
+    │   └── students/         # Student management, random QR passes & boarding/drop-off verification
     ├── hooks/                # useLiveSimulation & useLocalStorage
     ├── types/                # Shared TypeScript interfaces
     └── utils/                # Status styling, ETA formatting & SVG path math
 ```
+
+Student QR passes use unique 128-bit browser-generated tokens and contain no student profile data. The demo persists those tokens locally; production deployments should verify them through an authenticated server.
 
 ## Scripts
 

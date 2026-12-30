@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   INITIAL_ALERTS,
   INITIAL_BUSES,
@@ -10,6 +10,7 @@ import {
 import { useLiveSimulation } from '@/hooks/useLiveSimulation';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { getLocalDateString } from '@/utils/format';
+import { ensureUniqueSecureStudentQrCodes, isSecureStudentQrCode } from '@/utils/studentQr';
 import type {
   AppSettings,
   Bus,
@@ -32,6 +33,7 @@ interface AppContextValue {
   routes: BusRoute[];
   drivers: Driver[];
   students: Student[];
+  qrCodeError: string;
   tripSessions: Record<string, TripSession>;
   alerts: TrackAlert[];
   settings: AppSettings;
@@ -90,6 +92,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     'schoolride_students_v1',
     INITIAL_STUDENTS
   );
+  const [qrCodeError, setQrCodeError] = useState('');
   const [tripSessions, setTripSessions] = useLocalStorage<Record<string, TripSession>>(
     'schoolride_trip_sessions_v1',
     {}
@@ -102,6 +105,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedBusId, setSelectedBusId] = useState<string>(INITIAL_BUSES[0].id);
   const [isSimPlaying, setIsSimPlaying] = useState<boolean>(true);
   const [globalSearch, setGlobalSearch] = useState<string>('');
+
+  useEffect(() => {
+    try {
+      const securedStudents = ensureUniqueSecureStudentQrCodes(students);
+      if (securedStudents !== students) setStudents(securedStudents);
+      setQrCodeError('');
+    } catch (error) {
+      setQrCodeError(
+        error instanceof Error ? error.message : 'Secure student QR codes could not be generated.'
+      );
+    }
+  }, [setStudents, students]);
 
   useLiveSimulation({
     isPlaying: isSimPlaying,
@@ -303,18 +318,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const saveStudent = (student: Student, originalId?: string): boolean => {
     const normalizedId = student.id.trim().toLowerCase();
+    const normalizedPickupCode = student.pickupCode.trim().toUpperCase();
     const existingStudent = originalId
       ? students.find((item) => item.id === originalId)
       : undefined;
     const duplicateId = students.some(
       (item) => item.id !== originalId && item.id.toLowerCase() === normalizedId
     );
-    if (!normalizedId || duplicateId || (originalId && !existingStudent)) return false;
+    const duplicatePickupCode = students.some(
+      (item) =>
+        item.id !== originalId &&
+        item.pickupCode.trim().toUpperCase() === normalizedPickupCode
+    );
+    if (
+      !normalizedId ||
+      duplicateId ||
+      qrCodeError ||
+      !isSecureStudentQrCode(normalizedPickupCode) ||
+      duplicatePickupCode ||
+      (originalId && !existingStudent)
+    ) {
+      return false;
+    }
+
+    const securedStudent = { ...student, pickupCode: normalizedPickupCode };
 
     setStudents((prev) =>
       originalId
-        ? prev.map((item) => (item.id === originalId ? student : item))
-        : [...prev, student]
+        ? prev.map((item) => (item.id === originalId ? securedStudent : item))
+        : [...prev, securedStudent]
     );
     return true;
   };
@@ -603,10 +635,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetDemoData = () => {
+    let resetStudents: Student[];
+    try {
+      resetStudents = ensureUniqueSecureStudentQrCodes(INITIAL_STUDENTS);
+    } catch (error) {
+      setQrCodeError(
+        error instanceof Error ? error.message : 'Secure student QR codes could not be generated.'
+      );
+      return;
+    }
+
     setBuses(INITIAL_BUSES);
     setRoutes(INITIAL_ROUTES);
     setDriverProfiles(INITIAL_DRIVERS);
-    setStudents(INITIAL_STUDENTS);
+    setStudents(resetStudents);
+    setQrCodeError('');
     setTripSessions({});
     setAlerts(INITIAL_ALERTS);
     setSettings(INITIAL_SETTINGS);
@@ -627,6 +670,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         routes,
         drivers,
         students,
+        qrCodeError,
         tripSessions,
         alerts,
         settings,

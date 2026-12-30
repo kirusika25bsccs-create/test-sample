@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { StudentQrPass } from '@/features/students/StudentQrPass';
 import type { Bus, BusRoute, Student } from '@/types';
+import { createUniqueStudentQrCode, isSecureStudentQrCode } from '@/utils/studentQr';
 
 interface StudentFormModalProps {
   buses: Bus[];
   routes: BusRoute[];
   students: Student[];
   schoolName: string;
+  qrCodeError: string;
   student?: Student;
   onClose: () => void;
   onSave: (student: Student, originalId?: string) => boolean;
@@ -21,19 +24,12 @@ function nextStudentId(students: Student[]): string {
   return `stu-${String(maxId + 1).padStart(2, '0')}`;
 }
 
-function nextPickupCode(students: Student[]): string {
-  const maxCode = students.reduce((max, student) => {
-    const number = /^SR-(\d+)$/i.exec(student.pickupCode)?.[1];
-    return number ? Math.max(max, Number(number)) : max;
-  }, 0);
-  return `SR-${String(maxCode + 1).padStart(4, '0')}`;
-}
-
 export function StudentFormModal({
   buses,
   routes,
   students,
   schoolName,
+  qrCodeError,
   student,
   onClose,
   onSave,
@@ -59,13 +55,38 @@ export function StudentFormModal({
     stopId: student?.stopId ?? initialPickupStop?.id ?? '',
   });
   const [error, setError] = useState('');
+  const [qrCodeState] = useState(() => {
+    const existingCodes = students
+      .filter((item) => item.id !== student?.id)
+      .map((item) => item.pickupCode);
+    const currentCode = student?.pickupCode.trim().toUpperCase();
+    if (
+      currentCode &&
+      isSecureStudentQrCode(currentCode) &&
+      !existingCodes.some((code) => code.trim().toUpperCase() === currentCode)
+    ) {
+      return { code: currentCode, error: '' };
+    }
+
+    try {
+      return { code: createUniqueStudentQrCode(existingCodes), error: '' };
+    } catch (generationError) {
+      return {
+        code: '',
+        error:
+          generationError instanceof Error
+            ? generationError.message
+            : 'Secure student QR code could not be generated.',
+      };
+    }
+  });
   const assignedBus = buses.find((bus) => bus.id === values.busId);
   const assignedRoute = routes.find((route) => route.id === assignedBus?.routeId);
   const pickupStops =
     assignedRoute?.stops.filter(
       (stop) => stop.name.toLocaleLowerCase() !== schoolName.toLocaleLowerCase()
     ) ?? [];
-  const pickupCode = student?.pickupCode ?? nextPickupCode(students);
+  const pickupCode = qrCodeState.code;
   const availableBuses = buses.filter(
     (bus) => bus.status !== 'maintenance' || bus.id === student?.busId
   );
@@ -91,6 +112,11 @@ export function StudentFormModal({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (qrCodeError || qrCodeState.error || !isSecureStudentQrCode(pickupCode)) {
+      setError(qrCodeError || qrCodeState.error || 'A secure student QR code is required.');
+      return;
+    }
+
     const name = values.name.trim();
     const assignedStop = pickupStops.find((stop) => stop.id === values.stopId);
     if (!name || !assignedBus || !assignedRoute || !assignedStop) {
@@ -127,7 +153,7 @@ export function StudentFormModal({
     };
 
     if (!onSave(record, student?.id)) {
-      setError('That student ID is already in use or the student record no longer exists.');
+      setError('The student ID or secure QR code is invalid or already assigned.');
       return;
     }
     onClose();
@@ -317,11 +343,21 @@ export function StudentFormModal({
                 {!pickupStops.length && <option value="">No pickup stops on this route</option>}
               </select>
             </div>
-            <div className="sm:col-span-2">
-              <span className="block text-xs font-semibold text-slate-700">Pickup QR code</span>
-              <span className="mt-1.5 inline-flex rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-700">
-                {pickupCode}
-              </span>
+            <div className="sm:col-span-2 flex flex-col items-start gap-3 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center">
+              {pickupCode && (
+                <StudentQrPass studentName={values.name || 'Student'} pickupCode={pickupCode} />
+              )}
+              <div>
+                <span className="block text-xs font-semibold text-slate-700">Secure pickup QR</span>
+                <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
+                  This unique pass contains no student details. Scan it to verify boarding or drop-off.
+                </p>
+                {(qrCodeState.error || qrCodeError) && (
+                  <p role="alert" className="mt-2 text-xs text-rose-700">
+                    {qrCodeError || qrCodeState.error}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </fieldset>
@@ -339,7 +375,11 @@ export function StudentFormModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={Boolean(qrCodeError || qrCodeState.error || !pickupCode)}
+          >
             {student ? 'Save changes' : 'Add student'}
           </Button>
         </div>
