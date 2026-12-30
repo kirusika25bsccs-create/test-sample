@@ -15,6 +15,8 @@ import type {
   Bus,
   BusRoute,
   Driver,
+  AlertCategory,
+  AlertSeverity,
   NavTab,
   Student,
   StudentStatus,
@@ -41,7 +43,12 @@ interface AppContextValue {
   markAlertRead: (alertId: string) => void;
   resolveAlert: (alertId: string) => void;
   markAllAlertsRead: () => void;
-  sendBroadcastAlert: (title: string, message: string, routeCode?: string) => void;
+  sendBroadcastAlert: (
+    title: string,
+    message: string,
+    routeCode?: string,
+    category?: AlertCategory
+  ) => void;
   updateSettings: (partial: Partial<AppSettings>) => void;
   resetDemoData: () => void;
   openBusOnMap: (busId: string) => void;
@@ -79,12 +86,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [alerts]
   );
 
+  const createAlert = (
+    title: string,
+    message: string,
+    category: AlertCategory,
+    routeCode?: string,
+    busId?: string
+  ) => {
+    const severity: AlertSeverity =
+      category === 'emergency'
+        ? 'critical'
+        : category === 'delay' || category === 'route-change'
+          ? 'warning'
+          : 'info';
+    const newAlert: TrackAlert = {
+      id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      message,
+      severity,
+      category,
+      routeCode,
+      busId,
+      timestamp: 'Just now',
+      read: false,
+      resolved: false,
+    };
+    setAlerts((prev) => [newAlert, ...prev].slice(0, 100));
+  };
+
   const updateStudentStatus = (studentId: string, status: StudentStatus) => {
+    const student = students.find((item) => item.id === studentId);
+    if (!student || student.status === status) return;
+
     const statusTime = new Date().toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
     });
     const statusDate = getLocalDateString();
+    const bus = buses.find((item) => item.id === student.busId);
+    const route = routes.find((item) => item.id === student.routeId);
     setStudents((prev) =>
       prev.map((s) =>
         s.id === studentId
@@ -102,6 +142,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           : s
       )
     );
+
+    if (status === 'boarded' || status === 'dropped-off') {
+      const eventLabel = status === 'boarded' ? 'boarded' : 'was dropped off';
+      createAlert(
+        `${student.name} ${eventLabel}`,
+        `${student.name} ${eventLabel} at ${statusTime}${status === 'boarded' ? ` at ${student.stopName}` : ` at ${route?.name ?? 'the assigned route'}`}.${bus ? ` ${bus.number}.` : ''}`,
+        'attendance',
+        route?.code,
+        bus?.id
+      );
+    }
   };
 
   const markAlertRead = (alertId: string) => {
@@ -118,19 +169,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
   };
 
-  const sendBroadcastAlert = (title: string, message: string, routeCode?: string) => {
-    const newAlert: TrackAlert = {
-      id: `al-${Date.now()}`,
-      title,
-      message,
-      severity: 'info',
-      category: 'geofence',
-      routeCode: routeCode || 'ALL',
-      timestamp: 'Just now',
-      read: false,
-      resolved: false,
-    };
-    setAlerts((prev) => [newAlert, ...prev]);
+  const sendBroadcastAlert = (
+    title: string,
+    message: string,
+    routeCode?: string,
+    category: AlertCategory = 'geofence'
+  ) => {
+    createAlert(title, message, category, routeCode || 'ALL');
   };
 
   const updateSettings = (partial: Partial<AppSettings>) => {

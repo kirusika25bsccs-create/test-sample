@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
-import type { AlertSeverity } from '@/types';
+import type { AlertCategory, AlertSeverity } from '@/types';
 import { getAlertSeverityMeta } from '@/utils/format';
 
 export function AlertsView() {
@@ -18,6 +18,7 @@ export function AlertsView() {
   const [bTitle, setBTitle] = useState('');
   const [bMessage, setBMessage] = useState('');
   const [bRoute, setBRoute] = useState('ALL');
+  const [bCategory, setBCategory] = useState<AlertCategory>('geofence');
 
   const filtered = useMemo(() => {
     return alerts.filter((a) => {
@@ -30,10 +31,11 @@ export function AlertsView() {
   const handleBroadcastSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bTitle.trim() || !bMessage.trim()) return;
-    sendBroadcastAlert(bTitle.trim(), bMessage.trim(), bRoute);
+    sendBroadcastAlert(bTitle.trim(), bMessage.trim(), bRoute, bCategory);
     setBTitle('');
     setBMessage('');
     setBRoute('ALL');
+    setBCategory('geofence');
     setBroadcastOpen(false);
   };
 
@@ -156,9 +158,40 @@ export function AlertsView() {
         open={broadcastOpen}
         onClose={() => setBroadcastOpen(false)}
         title="Send Parent Broadcast"
-        subtitle="Dispatch an instant notification to families on a selected route"
+        subtitle="Create an in-app update for families on a selected route"
       >
         <form onSubmit={handleBroadcastSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="broadcast-category" className="mb-1 block text-xs font-semibold text-slate-700">
+              Update type
+            </label>
+            <select
+              id="broadcast-category"
+              value={bCategory}
+              onChange={(e) => {
+                const category = e.target.value;
+                if (
+                  category === 'geofence' ||
+                  category === 'delay' ||
+                  category === 'route-change' ||
+                  category === 'emergency'
+                ) {
+                  setBCategory(category);
+                }
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-400 focus:outline-none"
+            >
+              <option value="geofence">General update</option>
+              <option value="delay">Bus delay</option>
+              <option value="route-change">Route change</option>
+              <option value="emergency">Emergency update</option>
+            </select>
+            {bCategory === 'emergency' && (
+              <p className="mt-1.5 text-xs leading-5 text-rose-700">
+                Emergency updates are marked critical in this app. This demo does not contact emergency services or deliver SMS/push messages.
+              </p>
+            )}
+          </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Target Route</label>
             <select

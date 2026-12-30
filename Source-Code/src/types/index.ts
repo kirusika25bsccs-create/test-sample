@@ -13,7 +13,14 @@ export type StudentStatus = 'boarded' | 'waiting' | 'dropped-off' | 'absent';
 
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 
-export type AlertCategory = 'delay' | 'safety' | 'geofence' | 'maintenance' | 'attendance';
+export type AlertCategory =
+  | 'delay'
+  | 'route-change'
+  | 'emergency'
+  | 'safety'
+  | 'geofence'
+  | 'maintenance'
+  | 'attendance';
 
 export interface MapPoint {
   x: number; // 0 - 1000 SVG coordinate space

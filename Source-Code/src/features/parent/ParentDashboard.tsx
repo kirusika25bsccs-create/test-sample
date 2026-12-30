@@ -3,6 +3,7 @@ import {
   Bus,
   BadgeCheck,
   BusFront,
+  BellRing,
   CalendarDays,
   Check,
   CircleDashed,
@@ -22,6 +23,7 @@ import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import {
   formatEta,
   getBusStatusMeta,
+  getAlertSeverityMeta,
   getLocalDateString,
   getProgressAlongPathToPoint,
   getStudentStatusMeta,
@@ -44,7 +46,7 @@ interface ParentDashboardProps {
 }
 
 export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps) {
-  const { students, buses, routes, drivers, settings } = useApp();
+  const { students, buses, routes, drivers, settings, alerts } = useApp();
   const linkedStudents = students.filter(
     (student) => student.parentEmail.toLowerCase() === parentEmail.toLowerCase()
   );
@@ -146,6 +148,15 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
       : student.status === 'absent'
         ? 'Not riding'
         : 'Live trip';
+  const routeNotifications = alerts
+    .filter(
+      (alert) =>
+        !alert.resolved &&
+        (alert.busId === student.busId ||
+          alert.routeCode === 'ALL' ||
+          Boolean(route && alert.routeCode === route.code))
+    )
+    .slice(0, 4);
 
   return (
     <div className="min-h-screen bg-[#f4f8fc]">
@@ -376,6 +387,52 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
             </p>
           </Card>
         </section>
+
+        <Card padding="none" className="overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-brand-700">
+                <BellRing className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-navy-950">Recent trip notifications</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Updates for {student.name}’s route</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
+              {routeNotifications.length} updates
+            </span>
+          </div>
+          {routeNotifications.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {routeNotifications.map((alert) => {
+                const severity = getAlertSeverityMeta(alert.severity);
+                return (
+                  <div key={alert.id} className="flex items-start gap-3 px-5 py-4 sm:px-6">
+                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${severity.bg} ${severity.text}`}>
+                      <BellRing className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-navy-900">{alert.title}</p>
+                        <Badge className={`${severity.bg} ${severity.text}`}>{severity.label}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">{alert.message}</p>
+                      <p className="mt-1.5 text-[10px] text-slate-400">
+                        {alert.timestamp} · {alert.category.replace('-', ' ')}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="px-5 py-7 text-center">
+              <p className="text-sm font-semibold text-navy-900">No new route updates</p>
+              <p className="mt-1 text-xs text-slate-500">Important trip notifications will appear here.</p>
+            </div>
+          )}
+        </Card>
 
         <section className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
           <Card className="overflow-hidden" padding="none">
