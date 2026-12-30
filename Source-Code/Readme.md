@@ -23,7 +23,7 @@ Source-Code/
     │   ├── auth/             # Sign-in form and password recovery UI
     │   ├── admin/            # School-wide fleet, staff, student and trip summary
     │   ├── dashboard/        # KPI overview, live map preview & weekly chart
-    │   ├── drivers/          # Driver roster, bus management, route assignment & trip controls
+    │   ├── drivers/          # Driver profiles, bus management, route assignment & trip controls
     │   ├── landing/          # Responsive public landing page and demo entry
     │   ├── live-tracking/    # Full live map with telemetry inspector & speed controls
     │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations

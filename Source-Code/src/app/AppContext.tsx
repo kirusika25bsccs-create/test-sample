@@ -47,6 +47,8 @@ interface AppContextValue {
   deleteStudent: (studentId: string) => boolean;
   saveBus: (bus: Bus, originalId?: string) => boolean;
   deleteBus: (busId: string) => boolean;
+  saveDriver: (driver: Driver, originalId?: string) => boolean;
+  deleteDriver: (driverId: string) => boolean;
   transitionTripStatus: (busId: string, nextStatus: TripStatus) => boolean;
   markAlertRead: (alertId: string) => void;
   resolveAlert: (alertId: string) => void;
@@ -68,13 +70,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [buses, setBuses] = useLocalStorage<Bus[]>('schoolride_buses_v1', INITIAL_BUSES);
   const [routes] = useState<BusRoute[]>(INITIAL_ROUTES);
+  const [driverProfiles, setDriverProfiles] = useLocalStorage<Driver[]>(
+    'schoolride_drivers_v1',
+    INITIAL_DRIVERS
+  );
   const drivers = useMemo(
-    () =>
-      INITIAL_DRIVERS.map((driver) => ({
+    () => driverProfiles.map((driver) => ({
         ...driver,
         assignedBusId: buses.find((bus) => bus.driverId === driver.id)?.id ?? '',
       })),
-    [buses]
+    [driverProfiles, buses]
   );
   const [students, setStudents] = useLocalStorage<Student[]>(
     'schoolride_students_v1',
@@ -317,6 +322,93 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const saveDriver = (driver: Driver, originalId?: string): boolean => {
+    const normalizedEmail = driver.email.trim().toLowerCase();
+    const normalizedLicense = driver.licenseNumber.trim().toLowerCase();
+    const existingDriver = originalId
+      ? driverProfiles.find((item) => item.id === originalId)
+      : undefined;
+    const assignedBus = driver.assignedBusId
+      ? buses.find((bus) => bus.id === driver.assignedBusId)
+      : undefined;
+    const hasDuplicateEmail = driverProfiles.some(
+      (item) => item.id !== originalId && item.email.trim().toLowerCase() === normalizedEmail
+    );
+    const hasDuplicateLicense = driverProfiles.some(
+      (item) =>
+        item.id !== originalId && item.licenseNumber.trim().toLowerCase() === normalizedLicense
+    );
+    if (
+      !driver.id.trim() ||
+      !driver.name.trim() ||
+      !driver.phone.trim() ||
+      !normalizedEmail ||
+      !normalizedLicense ||
+      !Number.isInteger(driver.yearsExperience) ||
+      driver.yearsExperience < 0 ||
+      !Number.isFinite(driver.rating) ||
+      hasDuplicateEmail ||
+      hasDuplicateLicense ||
+      (originalId && !existingDriver) ||
+      (!originalId && driverProfiles.some((item) => item.id === driver.id)) ||
+      (driver.assignedBusId && !assignedBus)
+    ) {
+      return false;
+    }
+
+    const nameParts = driver.name.trim().split(/\s+/);
+    const updatedDriver: Driver = {
+      ...driver,
+      name: driver.name.trim(),
+      initials: nameParts
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('')
+        .toUpperCase(),
+      phone: driver.phone.trim(),
+      email: driver.email.trim(),
+      licenseNumber: driver.licenseNumber.trim(),
+      certifications: driver.certifications.map((certification) => certification.trim()).filter(Boolean),
+      assignedBusId: assignedBus?.id ?? '',
+    };
+
+    setDriverProfiles((prev) =>
+      originalId
+        ? prev.map((item) => (item.id === originalId ? updatedDriver : item))
+        : [...prev, updatedDriver]
+    );
+    setBuses((prev) =>
+      prev.map((bus) => {
+        if (bus.id === updatedDriver.assignedBusId) {
+          return { ...bus, driverId: updatedDriver.id };
+        }
+        return bus.driverId === updatedDriver.id ? { ...bus, driverId: '' } : bus;
+      })
+    );
+    return true;
+  };
+
+  const deleteDriver = (driverId: string): boolean => {
+    if (!driverProfiles.some((driver) => driver.id === driverId)) return false;
+    const assignedBus = buses.find((bus) => bus.driverId === driverId);
+    const trip = assignedBus ? tripSessions[assignedBus.id] : undefined;
+    const tripIsActive =
+      trip?.tripDate === getLocalDateString() &&
+      (trip.status === 'in-progress' || trip.status === 'paused');
+    if (
+      assignedBus &&
+      (students.some((student) => student.busId === assignedBus.id) || tripIsActive)
+    ) {
+      return false;
+    }
+
+    setDriverProfiles((prev) => prev.filter((driver) => driver.id !== driverId));
+    setBuses((prev) =>
+      prev.map((bus) => (bus.driverId === driverId ? { ...bus, driverId: '' } : bus))
+    );
+    return true;
+  };
+
   const transitionTripStatus = (busId: string, nextStatus: TripStatus): boolean => {
     if (!buses.some((bus) => bus.id === busId)) return false;
 
@@ -391,6 +483,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemoData = () => {
     setBuses(INITIAL_BUSES);
+    setDriverProfiles(INITIAL_DRIVERS);
     setStudents(INITIAL_STUDENTS);
     setTripSessions({});
     setAlerts(INITIAL_ALERTS);
@@ -427,6 +520,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteStudent,
         saveBus,
         deleteBus,
+        saveDriver,
+        deleteDriver,
         transitionTripStatus,
         markAlertRead,
         resolveAlert,
