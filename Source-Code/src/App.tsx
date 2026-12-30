@@ -5,12 +5,14 @@ import { AppShell } from '@/app/AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { ParentDashboard } from '@/features/parent/ParentDashboard';
+import { DriverDashboard } from '@/features/drivers/DriverDashboard';
 import type { LoginRole } from '@/features/auth/LoginPage';
 import type { NavTab } from '@/types';
 
 function AppContent() {
-  const [screen, setScreen] = useState<'landing' | 'login' | 'app' | 'parent'>('landing');
+  const [screen, setScreen] = useState<'landing' | 'login' | 'app' | 'parent' | 'driver'>('landing');
   const [parentEmail, setParentEmail] = useState('');
+  const [driverEmail, setDriverEmail] = useState('');
   const { setActiveTab } = useApp();
 
   const enterDashboard = (tab: NavTab = 'dashboard') => {
@@ -25,10 +27,19 @@ function AppContent() {
       return;
     }
 
+    if (role === 'driver') {
+      setDriverEmail(email);
+      setScreen('driver');
+      return;
+    }
+
     enterDashboard();
   };
 
   if (screen === 'app') return <AppShell />;
+  if (screen === 'driver') {
+    return <DriverDashboard driverEmail={driverEmail} onSignOut={() => setScreen('landing')} />;
+  }
   if (screen === 'parent') {
     return <ParentDashboard parentEmail={parentEmail} onSignOut={() => setScreen('landing')} />;
   }
