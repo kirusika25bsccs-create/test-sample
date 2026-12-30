@@ -21,6 +21,7 @@ Source-Code/
     ├── features/
     │   ├── alerts/           # Alert center & parent broadcast modal
     │   ├── auth/             # Sign-in form and password recovery UI
+    │   ├── admin/            # School-wide fleet, staff, student and trip summary
     │   ├── dashboard/        # KPI overview, live map preview & weekly chart
     │   ├── drivers/          # Driver roster, assigned route map, pickup order & trip controls
     │   ├── landing/          # Responsive public landing page and demo entry
