@@ -43,6 +43,8 @@ interface AppContextValue {
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
+  saveStudent: (student: Student, originalId?: string) => boolean;
+  deleteStudent: (studentId: string) => boolean;
   transitionTripStatus: (busId: string, nextStatus: TripStatus) => boolean;
   markAlertRead: (alertId: string) => void;
   resolveAlert: (alertId: string) => void;
@@ -164,6 +166,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const saveStudent = (student: Student, originalId?: string): boolean => {
+    const normalizedId = student.id.trim().toLowerCase();
+    const existingStudent = originalId
+      ? students.find((item) => item.id === originalId)
+      : undefined;
+    const duplicateId = students.some(
+      (item) => item.id !== originalId && item.id.toLowerCase() === normalizedId
+    );
+    if (!normalizedId || duplicateId || (originalId && !existingStudent)) return false;
+
+    setStudents((prev) =>
+      originalId
+        ? prev.map((item) => (item.id === originalId ? student : item))
+        : [...prev, student]
+    );
+    return true;
+  };
+
+  const deleteStudent = (studentId: string): boolean => {
+    if (!students.some((student) => student.id === studentId)) return false;
+    setStudents((prev) => prev.filter((student) => student.id !== studentId));
+    return true;
+  };
+
   const transitionTripStatus = (busId: string, nextStatus: TripStatus): boolean => {
     if (!buses.some((bus) => bus.id === busId)) return false;
 
@@ -270,6 +296,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         globalSearch,
         setGlobalSearch,
         updateStudentStatus,
+        saveStudent,
+        deleteStudent,
         transitionTripStatus,
         markAlertRead,
         resolveAlert,

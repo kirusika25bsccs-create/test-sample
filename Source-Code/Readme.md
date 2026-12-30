@@ -29,7 +29,7 @@ Source-Code/
     │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations
     │   ├── routes/           # Route selector & stop-by-stop timeline
     │   ├── settings/         # Campus profile, thresholds & simulation preferences
-    │   └── students/         # Student tracker, parent details & QR boarding/drop-off verification
+    │   └── students/         # Student management, parent contacts & QR boarding/drop-off verification
     ├── hooks/                # useLiveSimulation & useLocalStorage
     ├── types/                # Shared TypeScript interfaces
     └── utils/                # Status styling, ETA formatting & SVG path math

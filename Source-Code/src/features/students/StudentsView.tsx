@@ -1,11 +1,22 @@
 import { useMemo, useState } from 'react';
-import { BusFront, Mail, Phone, QrCode, Search, UserCheck } from 'lucide-react';
+import {
+  BusFront,
+  Mail,
+  Pencil,
+  Phone,
+  Plus,
+  QrCode,
+  Search,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { QrBoardingScanner } from '@/features/students/QrBoardingScanner';
+import { StudentFormModal } from '@/features/students/StudentFormModal';
 import type { Student, StudentStatus } from '@/types';
 import { getStudentStatusMeta } from '@/utils/format';
 
@@ -17,12 +28,25 @@ const STATUS_OPTIONS: Array<{ value: StudentStatus; label: string }> = [
 ];
 
 export function StudentsView() {
-  const { students, routes, buses, updateStudentStatus, globalSearch } = useApp();
+  const {
+    students,
+    routes,
+    buses,
+    settings,
+    updateStudentStatus,
+    saveStudent,
+    deleteStudent,
+    globalSearch,
+  } = useApp();
   const [localQuery, setLocalQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | StudentStatus>('all');
   const [routeFilter, setRouteFilter] = useState<string>('all');
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [scanAction, setScanAction] = useState<'boarded' | 'dropped-off' | null>(null);
+  const [studentFormOpen, setStudentFormOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | undefined>();
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const query = (localQuery || globalSearch).trim().toLowerCase();
 
@@ -33,12 +57,16 @@ export function StudentsView() {
       if (!query) return true;
       return (
         s.name.toLowerCase().includes(query) ||
+        s.id.toLowerCase().includes(query) ||
         s.stopName.toLowerCase().includes(query) ||
         s.parentName.toLowerCase().includes(query) ||
+        s.parentPhone.toLowerCase().includes(query) ||
+        s.parentEmail.toLowerCase().includes(query) ||
+        buses.find((bus) => bus.id === s.busId)?.number.toLowerCase().includes(query) ||
         s.pickupCode.toLowerCase().includes(query)
       );
     });
-  }, [students, statusFilter, routeFilter, query]);
+  }, [students, buses, statusFilter, routeFilter, query]);
 
   const counts = useMemo(
     () => ({
@@ -50,6 +78,16 @@ export function StudentsView() {
     }),
     [students]
   );
+
+  const openStudentForm = (student?: Student) => {
+    setEditingStudent(student);
+    setStudentFormOpen(true);
+  };
+
+  const closeStudentForm = () => {
+    setStudentFormOpen(false);
+    setEditingStudent(undefined);
+  };
 
   return (
     <div className="space-y-5">
@@ -164,19 +202,25 @@ export function StudentsView() {
                 Clear
               </Button>
             )}
+            <Button variant="primary" size="sm" onClick={() => openStudentForm()}>
+              <Plus className="h-4 w-4" />
+              Add student
+            </Button>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[1120px] text-left text-sm">
             <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3">Student</th>
                 <th className="px-4 py-3">Route & Stop</th>
+                <th className="px-4 py-3">Assigned Bus</th>
                 <th className="px-4 py-3">Pickup Code</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Update Check-In</th>
-                <th className="px-5 py-3 text-right">Parent</th>
+                <th className="px-4 py-3">Parent Contact</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -195,7 +239,7 @@ export function StudentsView() {
                         <div>
                           <p className="font-semibold text-slate-900">{student.name}</p>
                           <p className="text-xs text-slate-500">
-                            {student.grade} · Room {student.homeroom}
+                            ID {student.id} · {student.grade} · Room {student.homeroom}
                           </p>
                         </div>
                       </div>
@@ -205,6 +249,12 @@ export function StudentsView() {
                         {route?.code} · {bus?.number}
                       </p>
                       <p className="text-xs text-slate-500">{student.stopName}</p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="text-xs font-semibold text-slate-800">
+                        {bus?.number ?? 'Unassigned'}
+                      </p>
+                      <p className="text-xs text-slate-500">{bus?.plateNumber ?? 'No bus assigned'}</p>
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-700">
@@ -232,21 +282,64 @@ export function StudentsView() {
                         ))}
                       </select>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setActiveStudent(student)}
+                    <td className="px-4 py-3.5">
+                      <p className="text-xs font-semibold text-slate-800">{student.parentName}</p>
+                      <a
+                        href={`tel:${student.parentPhone}`}
+                        className="text-xs text-slate-500 hover:text-brand-700"
                       >
-                        Details
-                      </Button>
+                        {student.parentPhone}
+                      </a>
+                      <p
+                        className="max-w-[180px] truncate text-xs text-slate-500"
+                        title={student.parentEmail}
+                      >
+                        {student.parentEmail}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="px-2"
+                          aria-label={`View ${student.name} parent details`}
+                          title="View details"
+                          onClick={() => setActiveStudent(student)}
+                        >
+                          <UserCheck className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="px-2"
+                          aria-label={`Edit ${student.name}`}
+                          title="Edit student"
+                          onClick={() => openStudentForm(student)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          className="px-2"
+                          aria-label={`Delete ${student.name}`}
+                          title="Delete student"
+                          onClick={() => {
+                            setDeleteError('');
+                            setStudentToDelete(student);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
               })}
               {filteredStudents.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-500">
                     No students match your current filters.
                   </td>
                 </tr>
@@ -322,6 +415,70 @@ export function StudentsView() {
                 }}
               >
                 Mark Boarded
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {studentFormOpen && (
+        <StudentFormModal
+          buses={buses}
+          routes={routes}
+          students={students}
+          schoolName={settings.schoolName}
+          student={editingStudent}
+          onClose={closeStudentForm}
+          onSave={saveStudent}
+        />
+      )}
+
+      <Modal
+        open={Boolean(studentToDelete)}
+        onClose={() => {
+          setStudentToDelete(null);
+          setDeleteError('');
+        }}
+        title="Delete student?"
+        subtitle="This removes the student from the school roster and QR scan list."
+        maxWidth="sm"
+      >
+        {studentToDelete && (
+          <div className="space-y-4">
+            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+              Delete <span className="font-semibold">{studentToDelete.name}</span> (ID{' '}
+              <span className="font-mono font-semibold">{studentToDelete.id}</span>)? This action
+              cannot be undone.
+            </p>
+            {deleteError && (
+              <p role="alert" className="text-xs text-rose-700">
+                {deleteError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setStudentToDelete(null);
+                  setDeleteError('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (!deleteStudent(studentToDelete.id)) {
+                    setDeleteError(
+                      'The student record could not be found. Refresh the roster and try again.'
+                    );
+                    return;
+                  }
+                  if (activeStudent?.id === studentToDelete.id) setActiveStudent(null);
+                  setStudentToDelete(null);
+                }}
+              >
+                Delete student
               </Button>
             </div>
           </div>
