@@ -25,7 +25,7 @@ Source-Code/
     │   ├── drivers/          # Driver directory & fleet vehicle table
     │   ├── landing/          # Responsive public landing page and demo entry
     │   ├── live-tracking/    # Full live map with telemetry inspector & speed controls
-    │   ├── parent/           # Parent ride dashboard with child, bus, driver, ETA and stop distance
+    │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations
     │   ├── routes/           # Route selector & stop-by-stop timeline
     │   ├── settings/         # Campus profile, thresholds & simulation preferences
     │   └── students/         # Student boarding tracker, pickup codes & parent details

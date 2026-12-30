@@ -9,6 +9,7 @@ import {
 } from '@/data/mockData';
 import { useLiveSimulation } from '@/hooks/useLiveSimulation';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { getLocalDateString } from '@/utils/format';
 import type {
   AppSettings,
   Bus,
@@ -79,6 +80,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateStudentStatus = (studentId: string, status: StudentStatus) => {
+    const statusTime = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const statusDate = getLocalDateString();
     setStudents((prev) =>
       prev.map((s) =>
         s.id === studentId
@@ -87,8 +93,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               status,
               boardedAt:
                 status === 'boarded'
-                  ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  ? statusTime
                   : s.boardedAt,
+              boardedOn: status === 'boarded' ? statusDate : s.boardedOn,
+              droppedOffAt: status === 'dropped-off' ? statusTime : undefined,
+              droppedOffOn: status === 'dropped-off' ? statusDate : undefined,
             }
           : s
       )

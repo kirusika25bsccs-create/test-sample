@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   Bus,
+  BadgeCheck,
   BusFront,
   CalendarDays,
   Check,
+  CircleDashed,
   ChevronDown,
   Clock3,
   MapPin,
@@ -20,9 +22,21 @@ import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import {
   formatEta,
   getBusStatusMeta,
+  getLocalDateString,
   getProgressAlongPathToPoint,
   getStudentStatusMeta,
 } from '@/utils/format';
+
+function formatTripDate(dateValue: string): string {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  if (!year || !month || !day) return 'Date not recorded';
+
+  return new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(year, month - 1, day));
+}
 
 interface ParentDashboardProps {
   parentEmail: string;
@@ -110,6 +124,28 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
         : student.status === 'dropped-off'
           ? 'Arrived'
           : 'Not riding';
+  const boardingConfirmed =
+    (student.status === 'boarded' || student.status === 'dropped-off') &&
+    Boolean(student.boardedAt);
+  const dropOffConfirmed =
+    student.status === 'dropped-off' && Boolean(student.droppedOffAt);
+  const tripDate = formatTripDate(getLocalDateString());
+  const boardingDate = boardingConfirmed
+    ? student.boardedOn
+      ? formatTripDate(student.boardedOn)
+      : 'Date not recorded'
+    : tripDate;
+  const dropOffDate = dropOffConfirmed
+    ? student.droppedOffOn
+      ? formatTripDate(student.droppedOffOn)
+      : 'Date not recorded'
+    : tripDate;
+  const tripStatusLabel =
+    student.status === 'dropped-off'
+      ? 'Trip completed'
+      : student.status === 'absent'
+        ? 'Not riding'
+        : 'Live trip';
 
   return (
     <div className="min-h-screen bg-[#f4f8fc]">
@@ -255,6 +291,92 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
           </Card>
         </section>
 
+        <section aria-label="Boarding and drop-off confirmations" className="grid gap-4 lg:grid-cols-2">
+          <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/60">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <Bus className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-navy-950">Boarding confirmation</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">{student.name}</p>
+                </div>
+              </div>
+              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                boardingConfirmed
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}>
+                {boardingConfirmed ? <BadgeCheck className="h-3.5 w-3.5" /> : <CircleDashed className="h-3.5 w-3.5" />}
+                {boardingConfirmed ? 'Verified' : 'Pending'}
+              </span>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-emerald-100 pt-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Boarded at</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-navy-950">
+                  {boardingConfirmed ? student.boardedAt : 'Not recorded'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Trip date</p>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-900">
+                  <CalendarDays className="h-3.5 w-3.5 text-emerald-700" />
+                  {boardingDate}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-slate-500">
+              {boardingConfirmed
+                ? `Boarding check-in recorded for ${student.name}.`
+                : 'Boarding has not been confirmed by the trip roster.'}
+            </p>
+          </Card>
+
+          <Card className="border-sky-100 bg-gradient-to-br from-white to-sky-50/70">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100 text-brand-700">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-navy-950">Drop-off confirmation</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">{student.name}</p>
+                </div>
+              </div>
+              <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                dropOffConfirmed
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-100 text-slate-600'
+              }`}>
+                {dropOffConfirmed ? <BadgeCheck className="h-3.5 w-3.5" /> : <CircleDashed className="h-3.5 w-3.5" />}
+                {dropOffConfirmed ? 'Verified' : 'Pending'}
+              </span>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-sky-100 pt-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Dropped off at</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-navy-950">
+                  {dropOffConfirmed ? student.droppedOffAt : 'Not recorded'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Trip date</p>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-navy-900">
+                  <CalendarDays className="h-3.5 w-3.5 text-brand-700" />
+                  {dropOffDate}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-slate-500">
+              {dropOffConfirmed
+                ? `Drop-off check-in recorded for ${student.name}.`
+                : 'Drop-off confirmation will appear when recorded by the trip roster.'}
+            </p>
+          </Card>
+        </section>
+
         <section className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
           <Card className="overflow-hidden" padding="none">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
@@ -262,9 +384,15 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                 <h2 className="text-base font-bold text-navy-950">Today’s ride</h2>
                 <p className="mt-0.5 text-xs text-slate-500">{route?.code} · {route?.name}</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Live trip
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                student.status === 'absent'
+                  ? 'bg-slate-100 text-slate-600'
+                  : 'bg-emerald-50 text-emerald-700'
+              }`}>
+                <span className={`h-2 w-2 rounded-full ${
+                  student.status === 'absent' ? 'bg-slate-400' : 'bg-emerald-500'
+                }`} />
+                {tripStatusLabel}
               </span>
             </div>
 
@@ -272,19 +400,35 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
               <div className="rounded-2xl bg-sky-50/80 p-5">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <Clock3 className="h-4 w-4 text-brand-700" />
-                  Next stop arrival
+                  {student.status === 'boarded' || student.status === 'waiting'
+                    ? 'Next stop arrival'
+                    : 'Trip status'}
                 </div>
                 <p className="mt-3 text-3xl font-extrabold tracking-tight text-navy-950">
-                  {bus ? formatEta(bus.etaNextStopMin) : 'Unavailable'}
+                  {student.status === 'dropped-off'
+                    ? 'Arrived'
+                    : student.status === 'absent'
+                      ? 'Not riding'
+                      : bus
+                        ? formatEta(bus.etaNextStopMin)
+                        : 'Unavailable'}
                 </p>
                 <p className="mt-1 text-sm font-medium text-slate-600">
-                  {bus?.nextStopName ?? 'Route information unavailable'}
+                  {student.status === 'dropped-off'
+                    ? 'Drop-off confirmed'
+                    : student.status === 'absent'
+                      ? 'No trip recorded today'
+                      : bus?.nextStopName ?? 'Route information unavailable'}
                 </p>
                 <div className="mt-5 flex items-center gap-2 border-t border-sky-100 pt-4 text-xs text-slate-500">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-700" />
                   {student.status === 'boarded'
                     ? `Scheduled school arrival: ${campusStop?.scheduledTime ?? 'See route schedule'}`
-                    : `Pickup: ${student.stopName}`}
+                    : student.status === 'waiting'
+                      ? `Pickup: ${student.stopName}`
+                      : student.status === 'dropped-off'
+                        ? `Drop-off confirmed at ${student.droppedOffAt ?? 'time unavailable'}`
+                        : 'No active trip'}
                 </div>
               </div>
 
@@ -302,7 +446,11 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                       <p className="mt-0.5 text-xs text-slate-500">
                         {student.status === 'boarded' && student.boardedAt
                           ? `Checked in at ${student.boardedAt}`
-                          : `Pickup at ${student.stopName}`}
+                          : student.status === 'dropped-off' && student.droppedOffAt
+                            ? `Drop-off confirmed at ${student.droppedOffAt}`
+                            : student.status === 'waiting'
+                              ? `Pickup at ${student.stopName}`
+                              : 'Absent today'}
                       </p>
                     </div>
                   </div>

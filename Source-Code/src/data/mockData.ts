@@ -8,6 +8,9 @@ import type {
   TrackAlert,
   TripSummaryPoint,
 } from '@/types';
+import { getLocalDateString } from '@/utils/format';
+
+const DEMO_TRIP_DATE = getLocalDateString();
 
 export const SCHOOL_CAMPUS: { name: string; address: string; position: MapPoint } = {
   name: 'Oakridge Central Academy',
@@ -456,6 +459,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Cedar Park Gate',
     status: 'boarded',
     boardedAt: '07:11 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Rohan Patel',
     parentPhone: '+1 (555) 102-3391',
     parentEmail: 'rohan.patel@example.com',
@@ -473,6 +477,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Maple Ridge Plaza',
     status: 'boarded',
     boardedAt: '07:22 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Claire Brooks',
     parentPhone: '+1 (555) 284-7710',
     parentEmail: 'claire.brooks@example.com',
@@ -506,6 +511,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Harborview Apartments',
     status: 'boarded',
     boardedAt: '07:06 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Lucia Morales',
     parentPhone: '+1 (555) 331-6742',
     parentEmail: 'lucia.m@example.com',
@@ -555,6 +561,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Westbrook Crossing',
     status: 'boarded',
     boardedAt: '07:16 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Minh Nguyen',
     parentPhone: '+1 (555) 792-5583',
     parentEmail: 'm.nguyen@example.com',
@@ -572,6 +579,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Sycamore Heights',
     status: 'boarded',
     boardedAt: '07:25 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Hannah Gallagher',
     parentPhone: '+1 (555) 543-9902',
     parentEmail: 'h.gallagher@example.com',
@@ -589,6 +597,7 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Southgate Mall East',
     status: 'boarded',
     boardedAt: '07:09 AM',
+    boardedOn: DEMO_TRIP_DATE,
     parentName: 'Amaka Okafor',
     parentPhone: '+1 (555) 810-4476',
     parentEmail: 'amaka.o@example.com',
@@ -622,6 +631,9 @@ export const INITIAL_STUDENTS: Student[] = [
     stopName: 'Birchwood Terrace',
     status: 'dropped-off',
     boardedAt: '07:01 AM',
+    boardedOn: DEMO_TRIP_DATE,
+    droppedOffAt: '07:38 AM',
+    droppedOffOn: DEMO_TRIP_DATE,
     parentName: 'Kevin Grant',
     parentPhone: '+1 (555) 374-9051',
     parentEmail: 'k.grant@example.com',

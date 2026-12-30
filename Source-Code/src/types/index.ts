@@ -91,6 +91,9 @@ export interface Student {
   stopName: string;
   status: StudentStatus;
   boardedAt?: string;
+  boardedOn?: string;
+  droppedOffAt?: string;
+  droppedOffOn?: string;
   parentName: string;
   parentPhone: string;
   parentEmail: string;
