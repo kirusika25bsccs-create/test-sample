@@ -5,15 +5,20 @@ import {
   CheckCircle2,
   Clock3,
   MapPin,
+  Pause,
+  Play,
   Route as RouteIcon,
+  Square,
   Users,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
-import { getBusStatusMeta, getStudentStatusMeta } from '@/utils/format';
+import { getBusStatusMeta, getLocalDateString, getStudentStatusMeta } from '@/utils/format';
+import type { TripSession, TripStatus } from '@/types';
 
 interface DriverDashboardProps {
   driverEmail: string;
@@ -30,7 +35,9 @@ function formatToday(): string {
 }
 
 export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps) {
-  const { drivers, buses, routes, students, settings } = useApp();
+  const { drivers, buses, routes, students, settings, tripSessions, transitionTripStatus } =
+    useApp();
+  const [tripActionError, setTripActionError] = useState('');
   const driver = drivers.find(
     (item) => item.email.toLowerCase() === driverEmail.trim().toLowerCase()
   );
@@ -86,6 +93,34 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
   const schoolStop = route.stops.find(
     (stop) => stop.name.toLowerCase() === settings.schoolName.toLowerCase()
   );
+  const storedTripSession = tripSessions[bus.id];
+  const tripSession: TripSession =
+    storedTripSession?.tripDate === getLocalDateString()
+      ? storedTripSession
+      : { status: 'not-started', tripDate: getLocalDateString() };
+  const tripStatus = tripSession.status;
+  const canControlTrip = bus.status !== 'maintenance';
+  const transition = (nextStatus: TripStatus) => {
+    setTripActionError('');
+    if (!transitionTripStatus(bus.id, nextStatus)) {
+      setTripActionError('That trip status change is no longer available. Refresh and try again.');
+    }
+  };
+  const tripStatusLabel = {
+    'not-started': 'Ready to start',
+    'in-progress': 'In progress',
+    paused: 'Paused',
+    completed: 'Completed',
+  }[tripStatus];
+  const tripStatusClass = {
+    'not-started': 'bg-slate-100 text-slate-700',
+    'in-progress': 'bg-emerald-50 text-emerald-700',
+    paused: 'bg-amber-50 text-amber-700',
+    completed: 'bg-sky-50 text-sky-700',
+  }[tripStatus];
+  const canStartOrResume = canControlTrip && (tripStatus === 'not-started' || tripStatus === 'paused');
+  const canPause = canControlTrip && tripStatus === 'in-progress';
+  const canEnd = canControlTrip && (tripStatus === 'in-progress' || tripStatus === 'paused');
 
   return (
     <div className="min-h-screen bg-[#f4f8fc]">
@@ -228,6 +263,74 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                 </p>
               </div>
               <Badge className="bg-slate-100 text-slate-700">{route.shift} route</Badge>
+            </div>
+            <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Trip status
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Badge className={tripStatusClass} dotClassName={tripStatus === 'in-progress' ? 'bg-emerald-500' : undefined}>
+                      {tripStatusLabel}
+                    </Badge>
+                    {tripSession.startedAt && (
+                      <span className="text-[11px] text-slate-500">
+                        Started {tripSession.startedAt}
+                      </span>
+                    )}
+                    {tripStatus === 'completed' && tripSession.completedAt && (
+                      <span className="text-[11px] text-slate-500">
+                        Ended {tripSession.completedAt}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!canStartOrResume}
+                    onClick={() => transition('in-progress')}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {tripStatus === 'paused' ? 'Resume Trip' : 'Start Trip'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!canPause}
+                    onClick={() => transition('paused')}
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                    Pause Trip
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={!canEnd}
+                    onClick={() => transition('completed')}
+                  >
+                    <Square className="h-3.5 w-3.5" />
+                    End Trip
+                  </Button>
+                </div>
+              </div>
+              {tripStatus === 'completed' && (
+                <p className="mt-2 text-xs text-slate-500">
+                  This trip is complete. Its route position will remain saved for today.
+                </p>
+              )}
+              {tripActionError && (
+                <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+                  {tripActionError}
+                </p>
+              )}
+              {!canControlTrip && (
+                <p className="mt-2 text-xs text-rose-700">
+                  Trip controls are unavailable while this bus is in maintenance.
+                </p>
+              )}
             </div>
             <div className="grid gap-0 sm:grid-cols-2">
               <div className="flex items-start gap-3 border-b border-slate-100 p-5 sm:border-b-0 sm:border-r sm:px-6">

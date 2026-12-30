@@ -20,6 +20,8 @@ import type {
   NavTab,
   Student,
   StudentStatus,
+  TripSession,
+  TripStatus,
   TrackAlert,
 } from '@/types';
 
@@ -30,6 +32,7 @@ interface AppContextValue {
   routes: BusRoute[];
   drivers: Driver[];
   students: Student[];
+  tripSessions: Record<string, TripSession>;
   alerts: TrackAlert[];
   settings: AppSettings;
   selectedBusId: string;
@@ -40,6 +43,7 @@ interface AppContextValue {
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
+  transitionTripStatus: (busId: string, nextStatus: TripStatus) => boolean;
   markAlertRead: (alertId: string) => void;
   resolveAlert: (alertId: string) => void;
   markAllAlertsRead: () => void;
@@ -65,6 +69,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     'schoolride_students_v1',
     INITIAL_STUDENTS
   );
+  const [tripSessions, setTripSessions] = useLocalStorage<Record<string, TripSession>>(
+    'schoolride_trip_sessions_v1',
+    {}
+  );
   const [alerts, setAlerts] = useLocalStorage<TrackAlert[]>('schoolride_alerts_v1', INITIAL_ALERTS);
   const [settings, setSettings] = useLocalStorage<AppSettings>(
     'schoolride_settings_v1',
@@ -79,6 +87,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     speedMultiplier: settings.simulationSpeed,
     routes,
     setBuses,
+    tripSessions,
   });
 
   const unreadAlertsCount = useMemo(
@@ -155,6 +164,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const transitionTripStatus = (busId: string, nextStatus: TripStatus): boolean => {
+    if (!buses.some((bus) => bus.id === busId)) return false;
+
+    const tripDate = getLocalDateString();
+    const storedSession = tripSessions[busId];
+    const currentSession: TripSession =
+      storedSession?.tripDate === tripDate
+        ? storedSession
+        : { status: 'not-started', tripDate };
+    const allowed =
+      (currentSession.status === 'not-started' && nextStatus === 'in-progress') ||
+      (currentSession.status === 'in-progress' &&
+        (nextStatus === 'paused' || nextStatus === 'completed')) ||
+      (currentSession.status === 'paused' &&
+        (nextStatus === 'in-progress' || nextStatus === 'completed'));
+    if (!allowed) return false;
+
+    const updatedAt = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setTripSessions((prev) => {
+      const storedPreviousSession = prev[busId];
+      const previousSession: TripSession =
+        storedPreviousSession?.tripDate === tripDate
+          ? storedPreviousSession
+          : { status: 'not-started', tripDate };
+      return {
+        ...prev,
+        [busId]: {
+          ...previousSession,
+          status: nextStatus,
+          tripDate,
+          startedAt:
+            nextStatus === 'in-progress' && !previousSession.startedAt
+              ? updatedAt
+              : previousSession.startedAt,
+          completedAt: nextStatus === 'completed' ? updatedAt : previousSession.completedAt,
+          lastUpdatedAt: updatedAt,
+        },
+      };
+    });
+    return true;
+  };
+
   const markAlertRead = (alertId: string) => {
     setAlerts((prev) => prev.map((a) => (a.id === alertId ? { ...a, read: true } : a)));
   };
@@ -185,6 +239,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resetDemoData = () => {
     setBuses(INITIAL_BUSES);
     setStudents(INITIAL_STUDENTS);
+    setTripSessions({});
     setAlerts(INITIAL_ALERTS);
     setSettings(INITIAL_SETTINGS);
     setSelectedBusId(INITIAL_BUSES[0].id);
@@ -204,6 +259,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         routes,
         drivers,
         students,
+        tripSessions,
         alerts,
         settings,
         selectedBusId,
@@ -214,6 +270,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         globalSearch,
         setGlobalSearch,
         updateStudentStatus,
+        transitionTripStatus,
         markAlertRead,
         resolveAlert,
         markAllAlertsRead,

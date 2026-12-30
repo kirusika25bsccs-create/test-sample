@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import type { Bus, BusRoute } from '@/types';
-import { getPointAlongPath } from '@/utils/format';
+import type { Bus, BusRoute, TripSession } from '@/types';
+import { getLocalDateString, getPointAlongPath } from '@/utils/format';
 
 interface UseLiveSimulationOptions {
   isPlaying: boolean;
   speedMultiplier: number;
   routes: BusRoute[];
   setBuses: React.Dispatch<React.SetStateAction<Bus[]>>;
+  tripSessions: Record<string, TripSession>;
 }
 
 export function useLiveSimulation({
@@ -14,6 +15,7 @@ export function useLiveSimulation({
   speedMultiplier,
   routes,
   setBuses,
+  tripSessions,
 }: UseLiveSimulationOptions) {
   useEffect(() => {
     if (!isPlaying) return;
@@ -21,7 +23,15 @@ export function useLiveSimulation({
     const interval = window.setInterval(() => {
       setBuses((prevBuses) =>
         prevBuses.map((bus) => {
-          if (bus.status === 'maintenance' || bus.status === 'idle') {
+          const tripSession = tripSessions[bus.id];
+          const tripStatus =
+            tripSession?.tripDate === getLocalDateString() ? tripSession.status : undefined;
+          if (
+            bus.status === 'maintenance' ||
+            bus.status === 'idle' ||
+            tripStatus === 'paused' ||
+            tripStatus === 'completed'
+          ) {
             return bus;
           }
 
@@ -64,5 +74,5 @@ export function useLiveSimulation({
     }, 1800);
 
     return () => window.clearInterval(interval);
-  }, [isPlaying, speedMultiplier, routes, setBuses]);
+  }, [isPlaying, speedMultiplier, routes, setBuses, tripSessions]);
 }

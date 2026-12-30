@@ -9,6 +9,8 @@ export type NavTab =
 
 export type BusStatus = 'on-time' | 'delayed' | 'boarding' | 'idle' | 'maintenance';
 
+export type TripStatus = 'not-started' | 'in-progress' | 'paused' | 'completed';
+
 export type StudentStatus = 'boarded' | 'waiting' | 'dropped-off' | 'absent';
 
 export type AlertSeverity = 'info' | 'warning' | 'critical';
@@ -84,6 +86,14 @@ export interface Bus {
   lastUpdated: string;
   mileageKm: number;
   lastServiceDate: string;
+}
+
+export interface TripSession {
+  status: TripStatus;
+  tripDate: string;
+  startedAt?: string;
+  completedAt?: string;
+  lastUpdatedAt?: string;
 }
 
 export interface Student {
