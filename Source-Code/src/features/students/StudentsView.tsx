@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Mail, Phone, QrCode, Search, UserCheck } from 'lucide-react';
+import { BusFront, Mail, Phone, QrCode, Search, UserCheck } from 'lucide-react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
+import { QrBoardingScanner } from '@/features/students/QrBoardingScanner';
 import type { Student, StudentStatus } from '@/types';
 import { getStudentStatusMeta } from '@/utils/format';
 
@@ -21,6 +22,7 @@ export function StudentsView() {
   const [statusFilter, setStatusFilter] = useState<'all' | StudentStatus>('all');
   const [routeFilter, setRouteFilter] = useState<string>('all');
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
+  const [scanAction, setScanAction] = useState<'boarded' | 'dropped-off' | null>(null);
 
   const query = (localQuery || globalSearch).trim().toLowerCase();
 
@@ -51,6 +53,30 @@ export function StudentsView() {
 
   return (
     <div className="space-y-5">
+      <Card className="flex flex-col gap-4 border-sky-100 bg-gradient-to-r from-white to-sky-50/80 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-brand-700">
+            <QrCode className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-navy-950">QR boarding verification</h2>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-slate-600">
+              Scan a student pass or enter its pickup code to confirm boarding or drop-off.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="sm" onClick={() => setScanAction('boarded')}>
+            <BusFront className="h-4 w-4" />
+            Scan Boarding QR
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setScanAction('dropped-off')}>
+            <QrCode className="h-4 w-4" />
+            Scan Drop-off QR
+          </Button>
+        </div>
+      </Card>
+
       {/* Quick count chips */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <button
@@ -301,6 +327,15 @@ export function StudentsView() {
           </div>
         )}
       </Modal>
+
+      {scanAction && (
+        <QrBoardingScanner
+          action={scanAction}
+          students={students}
+          onClose={() => setScanAction(null)}
+          onUpdateStatus={updateStudentStatus}
+        />
+      )}
     </div>
   );
 }
