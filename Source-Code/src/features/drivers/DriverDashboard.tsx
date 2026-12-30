@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  AlertTriangle,
   Bus,
   CalendarDays,
   CheckCircle2,
@@ -38,9 +39,18 @@ function formatToday(): string {
 }
 
 export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps) {
-  const { drivers, buses, routes, students, settings, tripSessions, transitionTripStatus } =
-    useApp();
+  const {
+    drivers,
+    buses,
+    routes,
+    students,
+    settings,
+    tripSessions,
+    transitionTripStatus,
+    setBusDelay,
+  } = useApp();
   const [tripActionError, setTripActionError] = useState('');
+  const [delayActionError, setDelayActionError] = useState('');
   const driver = drivers.find(
     (item) => item.email.toLowerCase() === driverEmail.trim().toLowerCase()
   );
@@ -115,6 +125,13 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
     setTripActionError('');
     if (!transitionTripStatus(bus.id, nextStatus)) {
       setTripActionError('That trip status change is no longer available. Refresh and try again.');
+    }
+  };
+  const toggleBusDelay = () => {
+    setDelayActionError('');
+    const nextDelayMinutes = bus.status === 'delayed' ? null : 8;
+    if (!setBusDelay(bus.id, nextDelayMinutes)) {
+      setDelayActionError('The bus delay could not be updated. Refresh and try again.');
     }
   };
   const tripStatusLabel = {
@@ -238,6 +255,27 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                   </p>
                 </div>
               </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button
+                  variant={bus.status === 'delayed' ? 'secondary' : 'amber'}
+                  size="sm"
+                  disabled={
+                    !canControlTrip || (bus.status !== 'on-time' && bus.status !== 'delayed')
+                  }
+                  onClick={toggleBusDelay}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {bus.status === 'delayed' ? 'Clear delay' : 'Report 8-minute delay'}
+                </Button>
+                <span className="text-[11px] text-slate-500">
+                  Parents assigned to this bus are notified immediately.
+                </span>
+              </div>
+              {delayActionError && (
+                <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+                  {delayActionError}
+                </p>
+              )}
               <div className="mt-5">
                 <div className="mb-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-600">Route progress</span>

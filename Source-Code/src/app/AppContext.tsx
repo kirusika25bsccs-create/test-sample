@@ -45,6 +45,7 @@ interface AppContextValue {
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
+  setBusDelay: (busId: string, delayMinutes: number | null) => boolean;
   saveRoute: (route: BusRoute, originalId?: string) => boolean;
   deleteRoute: (routeId: string) => boolean;
   saveStudent: (student: Student, originalId?: string) => boolean;
@@ -97,7 +98,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     'schoolride_trip_sessions_v1',
     {}
   );
-  const [alerts, setAlerts] = useLocalStorage<TrackAlert[]>('schoolride_alerts_v1', INITIAL_ALERTS);
+  const [alerts, setAlerts] = useLocalStorage<TrackAlert[]>(
+    'schoolride_alerts_v1',
+    INITIAL_ALERTS,
+    true
+  );
   const [settings, setSettings] = useLocalStorage<AppSettings>(
     'schoolride_settings_v1',
     INITIAL_SETTINGS
@@ -136,7 +141,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     message: string,
     category: AlertCategory,
     routeCode?: string,
-    busId?: string
+    busId?: string,
+    metadata?: Pick<TrackAlert, 'studentId' | 'recipientEmail' | 'delayMinutes'>
   ) => {
     const severity: AlertSeverity =
       category === 'emergency'
@@ -152,6 +158,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       category,
       routeCode,
       busId,
+      ...metadata,
       timestamp: 'Just now',
       read: false,
       resolved: false,
@@ -195,9 +202,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         `${student.name} ${eventLabel} at ${statusTime}${status === 'boarded' ? ` at ${student.stopName}` : ` at ${route?.name ?? 'the assigned route'}`}.${bus ? ` ${bus.number}.` : ''}`,
         'attendance',
         route?.code,
-        bus?.id
+        bus?.id,
+        { studentId: student.id, recipientEmail: student.parentEmail }
       );
     }
+  };
+
+  const setBusDelay = (busId: string, delayMinutes: number | null): boolean => {
+    const bus = buses.find((item) => item.id === busId);
+    if (
+      !bus ||
+      bus.status === 'maintenance' ||
+      (delayMinutes !== null && bus.status !== 'on-time' && bus.status !== 'delayed') ||
+      (delayMinutes === null && bus.status !== 'delayed') ||
+      (delayMinutes !== null && (!Number.isFinite(delayMinutes) || delayMinutes < 1))
+    ) {
+      return false;
+    }
+
+    const nextDelayMinutes = delayMinutes === null ? 0 : Math.ceil(delayMinutes);
+    const nextStatus = delayMinutes === null ? 'on-time' : 'delayed';
+    if (bus.status === nextStatus && bus.delayMinutes === nextDelayMinutes) return false;
+
+    setBuses((prev) =>
+      prev.map((item) =>
+        item.id === busId
+          ? { ...item, status: nextStatus, delayMinutes: nextDelayMinutes }
+          : item
+      )
+    );
+
+    if (delayMinutes !== null) {
+      const route = routes.find((item) => item.id === bus.routeId);
+      createAlert(
+        bus.status === 'delayed' ? `${bus.number} delay updated` : `${bus.number} delayed`,
+        `${bus.number} is running ${nextDelayMinutes} minutes behind schedule. Next stop: ${bus.nextStopName}.`,
+        'delay',
+        route?.code,
+        bus.id,
+        { delayMinutes: nextDelayMinutes }
+      );
+    } else {
+      setAlerts((prev) =>
+        prev.map((alert) =>
+          alert.busId === bus.id && alert.category === 'delay' && !alert.resolved
+            ? { ...alert, read: true, resolved: true }
+            : alert
+        )
+      );
+    }
+
+    return true;
   };
 
   const saveRoute = (route: BusRoute, originalId?: string): boolean => {
@@ -682,6 +737,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         globalSearch,
         setGlobalSearch,
         updateStudentStatus,
+        setBusDelay,
         saveRoute,
         deleteRoute,
         saveStudent,

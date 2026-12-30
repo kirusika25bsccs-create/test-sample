@@ -81,11 +81,29 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
   const bus = buses.find((item) => item.id === student.busId);
   const route = routes.find((item) => item.id === student.routeId);
   const driver = bus ? drivers.find((item) => item.id === bus.driverId) : undefined;
+  const latestBusDelayAlert = alerts.find(
+    (alert) => alert.category === 'delay' && alert.busId === student.busId
+  );
   const campusStop = route?.stops.find(
     (stop) => stop.name.toLowerCase() === settings.schoolName.toLowerCase()
   );
   const studentStatus = getStudentStatusMeta(student.status);
-  const busStatus = bus ? getBusStatusMeta(bus.status) : undefined;
+  const busStatus = bus
+    ? getBusStatusMeta(
+        latestBusDelayAlert
+          ? latestBusDelayAlert.resolved
+            ? 'on-time'
+            : 'delayed'
+          : bus.status
+      )
+    : undefined;
+  const delayMinutes = latestBusDelayAlert
+    ? latestBusDelayAlert.resolved
+      ? 0
+      : (latestBusDelayAlert.delayMinutes ?? bus?.delayMinutes ?? 0)
+    : bus?.status === 'delayed'
+      ? bus.delayMinutes
+      : 0;
   const pickupStop = route?.stops.find((stop) => stop.id === student.stopId);
   const estimatedArrivalStop =
     student.status === 'waiting' ? pickupStop : student.status === 'boarded' ? campusStop : undefined;
@@ -150,11 +168,23 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
         : 'Live trip';
   const routeNotifications = alerts
     .filter(
-      (alert) =>
-        !alert.resolved &&
-        (alert.busId === student.busId ||
-          alert.routeCode === 'ALL' ||
-          Boolean(route && alert.routeCode === route.code))
+      (alert) => {
+        if (alert.resolved) return false;
+        if (alert.studentId) {
+          return (
+            alert.studentId === student.id &&
+            (!alert.recipientEmail ||
+              alert.recipientEmail.toLowerCase() === parentEmail.toLowerCase())
+          );
+        }
+        if (alert.category === 'attendance') return false;
+
+        return (
+          alert.busId
+            ? alert.busId === student.busId
+            : alert.routeCode === 'ALL' || Boolean(route && alert.routeCode === route.code)
+        );
+      }
     )
     .slice(0, 4);
 
@@ -282,8 +312,8 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {bus?.number ?? 'No bus assigned'}
-                  {bus?.status === 'delayed' && bus.delayMinutes > 0
-                    ? ` · ${bus.delayMinutes} min behind`
+                  {delayMinutes > 0
+                    ? ` · ${delayMinutes} min behind`
                     : bus?.speedKmh
                       ? ` · ${bus.speedKmh} km/h`
                       : ''}
@@ -395,8 +425,8 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                 <BellRing className="h-4 w-4" />
               </span>
               <div>
-                <h2 className="text-sm font-bold text-navy-950">Recent trip notifications</h2>
-                <p className="mt-0.5 text-xs text-slate-500">Updates for {student.name}’s route</p>
+                <h2 className="text-sm font-bold text-navy-950">Live trip notifications</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Updates for {student.name}</p>
               </div>
             </div>
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">
@@ -404,7 +434,11 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
             </span>
           </div>
           {routeNotifications.length > 0 ? (
-            <div className="divide-y divide-slate-100">
+            <div
+              aria-live="polite"
+              aria-relevant="additions text"
+              className="divide-y divide-slate-100"
+            >
               {routeNotifications.map((alert) => {
                 const severity = getAlertSeverityMeta(alert.severity);
                 return (

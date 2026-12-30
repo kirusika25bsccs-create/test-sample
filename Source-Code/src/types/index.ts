@@ -127,6 +127,9 @@ export interface TrackAlert {
   category: AlertCategory;
   busId?: string;
   routeCode?: string;
+  studentId?: string;
+  recipientEmail?: string;
+  delayMinutes?: number;
   timestamp: string;
   read: boolean;
   resolved: boolean;
