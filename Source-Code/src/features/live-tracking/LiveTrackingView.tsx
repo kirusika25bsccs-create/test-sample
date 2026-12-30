@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '@/app/AppContext';
-import { LiveFleetMap } from '@/components/map/LiveFleetMap';
+import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -40,6 +40,19 @@ export function LiveTrackingView() {
   const statusMeta = getBusStatusMeta(selectedBus.status);
 
   const capacityPct = Math.round((selectedBus.occupied / Math.max(1, selectedBus.capacity)) * 100);
+  const visibleRoutes = routes.filter((route) => routeFilterId === 'all' || route.id === routeFilterId);
+  const visibleBuses = buses.filter(
+    (bus) => routeFilterId === 'all' || bus.routeId === routeFilterId
+  );
+
+  const selectRoute = (routeId: string) => {
+    setRouteFilterId(routeId);
+    if (routeId !== 'all') {
+      const routeBus = buses.find((bus) => bus.routeId === routeId && bus.status !== 'maintenance')
+        ?? buses.find((bus) => bus.routeId === routeId);
+      if (routeBus) setSelectedBusId(routeBus.id);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -47,7 +60,7 @@ export function LiveTrackingView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setRouteFilterId('all')}
+            onClick={() => selectRoute('all')}
             className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
               routeFilterId === 'all'
                 ? 'bg-slate-900 text-white'
@@ -59,7 +72,7 @@ export function LiveTrackingView() {
           {routes.map((route) => (
             <button
               key={route.id}
-              onClick={() => setRouteFilterId(route.id)}
+              onClick={() => selectRoute(route.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                 routeFilterId === route.id
                   ? 'bg-slate-900 text-white'
@@ -124,12 +137,12 @@ export function LiveTrackingView() {
       {/* Map + Inspector */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <LiveFleetMap
-            buses={buses}
-            routes={routes}
+          <LeafletFleetMap
+            buses={visibleBuses}
+            routes={visibleRoutes}
+            schoolName={settings.schoolName}
             selectedBusId={selectedBusId}
             onSelectBus={setSelectedBusId}
-            routeFilterId={routeFilterId}
             showLabels={showLabels}
           />
         </div>

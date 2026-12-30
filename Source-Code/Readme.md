@@ -15,7 +15,7 @@ Source-Code/
     ├── app/                  # App context, global state, and shell layout
     ├── components/
     │   ├── layout/           # Sidebar & TopBar
-    │   ├── map/              # Interactive SVG LiveFleetMap
+    │   ├── map/              # Leaflet fleet map and SVG dashboard preview
     │   └── ui/               # Reusable Badge, Button, Card, Modal, StatCard
     ├── data/                 # Realistic mock fleet, routes, students, drivers & alerts
     ├── features/
@@ -43,3 +43,7 @@ npm run typecheck
 npm run build
 npm run preview
 ```
+
+The full fleet view and parent ride dashboard use React Leaflet with OpenStreetMap tiles.
+Bus positions follow the built-in demo simulation; route coordinates are illustrative and
+should be replaced with campus-verified map coordinates and a production GPS feed before launch.

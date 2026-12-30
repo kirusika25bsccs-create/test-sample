@@ -13,6 +13,7 @@ import {
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import { formatEta, getStudentStatusMeta } from '@/utils/format';
 
 interface ParentDashboardProps {
@@ -254,6 +255,25 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
             </div>
           </Card>
         </section>
+
+        {bus && route && (
+          <section className="space-y-3">
+            <div className="px-1">
+              <h2 className="text-base font-bold text-navy-950">Live route map</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Follow {bus.number}, the pickup stop, and the school campus.
+              </p>
+            </div>
+            <LeafletFleetMap
+              buses={[bus]}
+              routes={[route]}
+              schoolName={settings.schoolName}
+              selectedBusId={bus.id}
+              highlightedStopId={student.stopId}
+              height={340}
+            />
+          </section>
+        )}
 
         <Card padding="none" className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
