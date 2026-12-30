@@ -172,6 +172,47 @@ export function getPointAlongPath(
   return { x: last.x, y: last.y, angle: 0 };
 }
 
+export function getProgressAlongPathToPoint(path: MapPoint[], point: MapPoint): number {
+  if (path.length < 2) return 0;
+
+  const segmentLengths: number[] = [];
+  let totalLength = 0;
+
+  for (let i = 0; i < path.length - 1; i++) {
+    const length = Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y);
+    segmentLengths.push(length);
+    totalLength += length;
+  }
+  if (totalLength === 0) return 0;
+
+  let traversedLength = 0;
+  let closestProgress = 0;
+  let closestDistanceSquared = Number.POSITIVE_INFINITY;
+
+  for (let i = 0; i < segmentLengths.length; i++) {
+    const start = path[i];
+    const end = path[i + 1];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const segmentLength = segmentLengths[i];
+    const projection = segmentLength === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (segmentLength * segmentLength)));
+    const nearestX = start.x + projection * dx;
+    const nearestY = start.y + projection * dy;
+    const distanceSquared = (point.x - nearestX) ** 2 + (point.y - nearestY) ** 2;
+
+    if (distanceSquared < closestDistanceSquared) {
+      closestDistanceSquared = distanceSquared;
+      closestProgress = (traversedLength + projection * segmentLength) / totalLength;
+    }
+
+    traversedLength += segmentLength;
+  }
+
+  return closestProgress;
+}
+
 export function pathToSvgPoints(path: MapPoint[]): string {
   return path.map((p) => `${p.x},${p.y}`).join(' ');
 }

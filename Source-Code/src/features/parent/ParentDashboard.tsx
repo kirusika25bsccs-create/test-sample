@@ -1,20 +1,28 @@
 import { useState } from 'react';
 import {
   Bus,
+  BusFront,
   CalendarDays,
   Check,
   ChevronDown,
   Clock3,
   MapPin,
+  MapPinned,
   Phone,
   ShieldCheck,
+  Timer,
   UserRound,
 } from 'lucide-react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
-import { formatEta, getStudentStatusMeta } from '@/utils/format';
+import {
+  formatEta,
+  getBusStatusMeta,
+  getProgressAlongPathToPoint,
+  getStudentStatusMeta,
+} from '@/utils/format';
 
 interface ParentDashboardProps {
   parentEmail: string;
@@ -61,6 +69,47 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
     (stop) => stop.name.toLowerCase() === settings.schoolName.toLowerCase()
   );
   const studentStatus = getStudentStatusMeta(student.status);
+  const busStatus = bus ? getBusStatusMeta(bus.status) : undefined;
+  const pickupStop = route?.stops.find((stop) => stop.id === student.stopId);
+  const estimatedArrivalStop =
+    student.status === 'waiting' ? pickupStop : student.status === 'boarded' ? campusStop : undefined;
+  const currentProgress = bus?.routeProgress ?? 0;
+  const arrivalProgress =
+    route && estimatedArrivalStop
+      ? getProgressAlongPathToPoint(route.path, estimatedArrivalStop.position)
+      : undefined;
+  const arrivalDistanceKm =
+    route && arrivalProgress !== undefined
+      ? Math.max(0, arrivalProgress - currentProgress) * route.distanceKm
+      : undefined;
+  const arrivalMinutes =
+    bus && arrivalDistanceKm !== undefined && bus.speedKmh > 0
+      ? Math.max(1, Math.ceil((arrivalDistanceKm / bus.speedKmh) * 60) + bus.delayMinutes)
+      : undefined;
+  const pickupProgress =
+    route && pickupStop
+      ? getProgressAlongPathToPoint(route.path, pickupStop.position)
+      : undefined;
+  const distanceFromPickupKm =
+    bus && route && pickupProgress !== undefined
+      ? Math.abs(currentProgress - pickupProgress) * route.distanceKm
+      : undefined;
+  const busPastPickupStop =
+    pickupProgress !== undefined && currentProgress > pickupProgress;
+  const arrivalLabel =
+    student.status === 'waiting'
+      ? busPastPickupStop
+        ? 'Stop passed'
+        : arrivalMinutes !== undefined
+          ? formatEta(arrivalMinutes)
+          : 'Unavailable'
+      : student.status === 'boarded'
+        ? arrivalMinutes !== undefined
+          ? formatEta(arrivalMinutes)
+          : 'Unavailable'
+        : student.status === 'dropped-off'
+          ? 'Arrived'
+          : 'Not riding';
 
   return (
     <div className="min-h-screen bg-[#f4f8fc]">
@@ -122,6 +171,88 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
               </Badge>
             </div>
           </div>
+        </section>
+
+        <section aria-label="Trip summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Card className="relative overflow-hidden border-sky-100 bg-gradient-to-br from-white to-sky-50/80">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Estimated arrival
+                </p>
+                <p className="mt-3 text-2xl font-extrabold tracking-tight text-navy-950">
+                  {arrivalLabel}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {student.status === 'waiting'
+                    ? `At ${student.stopName}`
+                    : student.status === 'boarded'
+                      ? `At ${settings.schoolName}`
+                      : 'Today’s trip'}
+                </p>
+              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100 text-brand-700">
+                <Timer className="h-5 w-5" />
+              </span>
+            </div>
+            {bus && estimatedArrivalStop && (
+              <p className="mt-4 border-t border-sky-100 pt-3 text-[11px] leading-5 text-slate-500">
+                Estimate based on simulated route progress, bus speed, and delay.
+              </p>
+            )}
+          </Card>
+
+          <Card className="relative overflow-hidden border-indigo-100 bg-gradient-to-br from-white to-indigo-50/60">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Distance from pickup
+                </p>
+                <p className="mt-3 text-2xl font-extrabold tracking-tight text-navy-950 tabular-nums">
+                  {distanceFromPickupKm !== undefined ? `${distanceFromPickupKm.toFixed(1)} km` : 'Unavailable'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {busPastPickupStop ? 'Bus is past the pickup stop' : `From ${student.stopName}`}
+                </p>
+              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
+                <MapPinned className="h-5 w-5" />
+              </span>
+            </div>
+            <p className="mt-4 border-t border-indigo-100 pt-3 text-[11px] leading-5 text-slate-500">
+              Distance follows the assigned route, not a straight-line estimate.
+            </p>
+          </Card>
+
+          <Card className="relative overflow-hidden border-emerald-100 bg-gradient-to-br from-white to-emerald-50/60 sm:col-span-2 xl:col-span-1">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Current bus status
+                </p>
+                <p className="mt-3 text-2xl font-extrabold tracking-tight text-navy-950">
+                  {busStatus?.label ?? 'Unavailable'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {bus?.number ?? 'No bus assigned'}
+                  {bus?.status === 'delayed' && bus.delayMinutes > 0
+                    ? ` · ${bus.delayMinutes} min behind`
+                    : bus?.speedKmh
+                      ? ` · ${bus.speedKmh} km/h`
+                      : ''}
+                </p>
+              </div>
+              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
+                busStatus ? `${busStatus.bg} ${busStatus.text}` : 'bg-slate-100 text-slate-500'
+              }`}>
+                <BusFront className="h-5 w-5" />
+              </span>
+            </div>
+            <div className="mt-4 flex items-center gap-2 border-t border-emerald-100 pt-3 text-[11px] text-slate-500">
+              <span className={`h-2 w-2 rounded-full ${busStatus?.dot ?? 'bg-slate-400'}`} />
+              {bus?.lastUpdated ? `Updated ${bus.lastUpdated}` : 'No live update available'}
+            </div>
+          </Card>
         </section>
 
         <section className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
