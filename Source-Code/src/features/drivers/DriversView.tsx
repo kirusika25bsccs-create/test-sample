@@ -1,12 +1,45 @@
-import { Award, Bus as BusIcon, Fuel, Mail, MapPin, Phone, Star, Wrench } from 'lucide-react';
+import {
+  Award,
+  Bus as BusIcon,
+  Fuel,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
+  Star,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
+import { useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { getBusStatusMeta } from '@/utils/format';
+import { Modal } from '@/components/ui/Modal';
+import { BusFormModal } from '@/features/drivers/BusFormModal';
+import type { Bus } from '@/types';
+import { getBusStatusMeta, getLocalDateString } from '@/utils/format';
 
 export function DriversView() {
-  const { drivers, buses, routes, openBusOnMap } = useApp();
+  const {
+    drivers,
+    buses,
+    routes,
+    students,
+    tripSessions,
+    openBusOnMap,
+    saveBus,
+    deleteBus,
+  } = useApp();
+  const [busFormOpen, setBusFormOpen] = useState(false);
+  const [editingBus, setEditingBus] = useState<Bus | undefined>();
+  const [busToDelete, setBusToDelete] = useState<Bus | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const closeBusForm = () => {
+    setBusFormOpen(false);
+    setEditingBus(undefined);
+  };
 
   return (
     <div className="space-y-6">
@@ -106,25 +139,52 @@ export function DriversView() {
 
       {/* Fleet Vehicles table */}
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-slate-500">
-          Fleet Vehicles ({buses.length})
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            Fleet Vehicles ({buses.length})
+          </h2>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setEditingBus(undefined);
+              setBusFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Register bus
+          </Button>
+        </div>
         <Card padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[1180px] text-left text-sm">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-3">Vehicle</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Capacity</th>
+                  <th className="px-4 py-3">Assigned Route</th>
+                  <th className="px-4 py-3">Driver Details</th>
                   <th className="px-4 py-3">Fuel / Charge</th>
                   <th className="px-4 py-3">Mileage</th>
-                  <th className="px-5 py-3">Last Service</th>
+                  <th className="px-4 py-3">Last Service</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {buses.map((bus) => {
                   const status = getBusStatusMeta(bus.status);
+                  const route = routes.find((item) => item.id === bus.routeId);
+                  const driver = drivers.find((item) => item.id === bus.driverId);
+                  const assignedStudentCount = students.filter(
+                    (student) => student.busId === bus.id
+                  ).length;
+                  const trip = tripSessions[bus.id];
+                  const hasActiveTrip =
+                    trip?.tripDate === getLocalDateString() &&
+                    (trip.status === 'in-progress' || trip.status === 'paused');
+                  const canDelete =
+                    buses.length > 1 && assignedStudentCount === 0 && !hasActiveTrip;
                   return (
                     <tr key={bus.id} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3.5">
@@ -140,6 +200,30 @@ export function DriversView() {
                       </td>
                       <td className="px-4 py-3.5 text-xs font-semibold text-slate-700 tabular-nums">
                         {bus.occupied} / {bus.capacity}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="text-xs font-semibold text-slate-800">
+                          {route?.code ?? 'Unassigned'}
+                        </p>
+                        <p className="text-xs text-slate-500">{route?.name ?? 'No route assigned'}</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {driver ? (
+                          <>
+                            <p className="text-xs font-semibold text-slate-800">{driver.name}</p>
+                            <a
+                              href={`tel:${driver.phone}`}
+                              className="text-xs text-slate-500 hover:text-brand-700"
+                            >
+                              {driver.phone}
+                            </a>
+                            <p className="max-w-[200px] truncate text-xs text-slate-500" title={driver.email}>
+                              {driver.email}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-xs text-slate-500">Unassigned</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
@@ -160,11 +244,50 @@ export function DriversView() {
                       <td className="px-4 py-3.5 text-xs text-slate-600 tabular-nums">
                         {bus.mileageKm.toLocaleString()} km
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-4 py-3.5">
                         <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                           <Wrench className="h-3.5 w-3.5 text-slate-400" />
                           {bus.lastServiceDate}
                         </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="px-2"
+                            aria-label={`Edit ${bus.number}`}
+                            title="Edit bus"
+                            onClick={() => {
+                              setEditingBus(bus);
+                              setBusFormOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            className="px-2"
+                            aria-label={`Delete ${bus.number}`}
+                            title={
+                              canDelete
+                                ? 'Delete bus'
+                                : assignedStudentCount
+                                  ? 'Reassign students before deleting this bus'
+                                  : hasActiveTrip
+                                    ? 'End the active trip before deleting this bus'
+                                    : 'At least one fleet vehicle must remain'
+                            }
+                            disabled={!canDelete}
+                            onClick={() => {
+                              setDeleteError('');
+                              setBusToDelete(bus);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -174,6 +297,69 @@ export function DriversView() {
           </div>
         </Card>
       </section>
+
+      {busFormOpen && (
+        <BusFormModal
+          buses={buses}
+          drivers={drivers}
+          routes={routes}
+          students={students}
+          bus={editingBus}
+          onClose={closeBusForm}
+          onSave={saveBus}
+        />
+      )}
+
+      <Modal
+        open={Boolean(busToDelete)}
+        onClose={() => {
+          setBusToDelete(null);
+          setDeleteError('');
+        }}
+        title="Remove bus from fleet?"
+        subtitle="Buses with assigned students or an active trip cannot be deleted."
+        maxWidth="sm"
+      >
+        {busToDelete && (
+          <div className="space-y-4">
+            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+              Remove <span className="font-semibold">{busToDelete.number}</span> (
+              <span className="font-mono font-semibold">{busToDelete.plateNumber}</span>) from the
+              fleet?
+            </p>
+            {deleteError && (
+              <p role="alert" className="text-xs text-rose-700">
+                {deleteError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setBusToDelete(null);
+                  setDeleteError('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (!deleteBus(busToDelete.id)) {
+                    setDeleteError(
+                      'The bus is assigned students, has an active trip, or is the last fleet vehicle.'
+                    );
+                    return;
+                  }
+                  setBusToDelete(null);
+                }}
+              >
+                Delete bus
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

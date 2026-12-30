@@ -45,6 +45,8 @@ interface AppContextValue {
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
   saveStudent: (student: Student, originalId?: string) => boolean;
   deleteStudent: (studentId: string) => boolean;
+  saveBus: (bus: Bus, originalId?: string) => boolean;
+  deleteBus: (busId: string) => boolean;
   transitionTripStatus: (busId: string, nextStatus: TripStatus) => boolean;
   markAlertRead: (alertId: string) => void;
   resolveAlert: (alertId: string) => void;
@@ -64,9 +66,16 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
-  const [buses, setBuses] = useState<Bus[]>(INITIAL_BUSES);
+  const [buses, setBuses] = useLocalStorage<Bus[]>('schoolride_buses_v1', INITIAL_BUSES);
   const [routes] = useState<BusRoute[]>(INITIAL_ROUTES);
-  const [drivers] = useState<Driver[]>(INITIAL_DRIVERS);
+  const drivers = useMemo(
+    () =>
+      INITIAL_DRIVERS.map((driver) => ({
+        ...driver,
+        assignedBusId: buses.find((bus) => bus.driverId === driver.id)?.id ?? '',
+      })),
+    [buses]
+  );
   const [students, setStudents] = useLocalStorage<Student[]>(
     'schoolride_students_v1',
     INITIAL_STUDENTS
@@ -190,6 +199,124 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const saveBus = (bus: Bus, originalId?: string): boolean => {
+    const normalizedNumber = bus.number.trim().toLowerCase();
+    const normalizedPlate = bus.plateNumber.trim().toLowerCase();
+    const existingBus = originalId ? buses.find((item) => item.id === originalId) : undefined;
+    const route = routes.find((item) => item.id === bus.routeId);
+    const hasDuplicateNumber = buses.some(
+      (item) => item.id !== originalId && item.number.trim().toLowerCase() === normalizedNumber
+    );
+    const hasDuplicatePlate = buses.some(
+      (item) =>
+        item.id !== originalId && item.plateNumber.trim().toLowerCase() === normalizedPlate
+    );
+    if (
+      !bus.id.trim() ||
+      !normalizedNumber ||
+      !normalizedPlate ||
+      !bus.model.trim() ||
+      !Number.isInteger(bus.capacity) ||
+      bus.capacity < Math.max(1, existingBus?.occupied ?? bus.occupied) ||
+      hasDuplicateNumber ||
+      hasDuplicatePlate ||
+      (originalId && !existingBus) ||
+      (!originalId && buses.some((item) => item.id === bus.id)) ||
+      !route ||
+      (bus.driverId && !drivers.some((driver) => driver.id === bus.driverId))
+    ) {
+      return false;
+    }
+
+    const routeChanged = Boolean(existingBus && existingBus.routeId !== bus.routeId);
+    const updatedBus: Bus = {
+      ...existingBus,
+      ...bus,
+      number: bus.number.trim(),
+      plateNumber: bus.plateNumber.trim(),
+      model: bus.model.trim(),
+      occupied: existingBus?.occupied ?? bus.occupied,
+      status: existingBus?.status ?? bus.status,
+      routeProgress: routeChanged ? 0 : (existingBus?.routeProgress ?? bus.routeProgress),
+      speedKmh: existingBus?.speedKmh ?? bus.speedKmh,
+      heading: routeChanged ? 0 : (existingBus?.heading ?? bus.heading),
+      fuelPercent: existingBus?.fuelPercent ?? bus.fuelPercent,
+      delayMinutes: existingBus?.delayMinutes ?? bus.delayMinutes,
+      nextStopName: routeChanged
+        ? (route.stops[0]?.name ?? bus.nextStopName)
+        : (existingBus?.nextStopName ?? bus.nextStopName),
+      etaNextStopMin: routeChanged ? 0 : (existingBus?.etaNextStopMin ?? bus.etaNextStopMin),
+      lastUpdated: existingBus?.lastUpdated ?? bus.lastUpdated,
+      mileageKm: existingBus?.mileageKm ?? bus.mileageKm,
+      lastServiceDate: existingBus?.lastServiceDate ?? bus.lastServiceDate,
+    };
+
+    setBuses((prev) => {
+      const saved = originalId
+        ? prev.map((item) => (item.id === originalId ? updatedBus : item))
+        : [...prev, updatedBus];
+      return updatedBus.driverId
+        ? saved.map((item) =>
+            item.id !== updatedBus.id && item.driverId === updatedBus.driverId
+              ? { ...item, driverId: '' }
+              : item
+          )
+        : saved;
+    });
+
+    if (routeChanged) {
+      const firstPickupStop =
+        route.stops.find(
+          (stop) => stop.name.toLowerCase() !== settings.schoolName.toLowerCase()
+        ) ?? route.stops[0];
+      if (firstPickupStop) {
+        setStudents((prev) =>
+          prev.map((student) => {
+            if (student.busId !== updatedBus.id) return student;
+            const matchingStop = route.stops.find(
+              (stop) => stop.name.toLowerCase() === student.stopName.toLowerCase()
+            );
+            const stop = matchingStop ?? firstPickupStop;
+            return {
+              ...student,
+              routeId: route.id,
+              stopId: stop.id,
+              stopName: stop.name,
+            };
+          })
+        );
+      }
+    }
+    return true;
+  };
+
+  const deleteBus = (busId: string): boolean => {
+    const bus = buses.find((item) => item.id === busId);
+    const trip = tripSessions[busId];
+    const tripIsActive =
+      trip?.tripDate === getLocalDateString() &&
+      (trip.status === 'in-progress' || trip.status === 'paused');
+    if (
+      !bus ||
+      buses.length <= 1 ||
+      students.some((student) => student.busId === busId) ||
+      tripIsActive
+    ) {
+      return false;
+    }
+
+    setBuses((prev) => prev.filter((item) => item.id !== busId));
+    setTripSessions((prev) => {
+      const next = { ...prev };
+      delete next[busId];
+      return next;
+    });
+    setSelectedBusId((current) =>
+      current === busId ? (buses.find((item) => item.id !== busId)?.id ?? '') : current
+    );
+    return true;
+  };
+
   const transitionTripStatus = (busId: string, nextStatus: TripStatus): boolean => {
     if (!buses.some((bus) => bus.id === busId)) return false;
 
@@ -298,6 +425,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateStudentStatus,
         saveStudent,
         deleteStudent,
+        saveBus,
+        deleteBus,
         transitionTripStatus,
         markAlertRead,
         resolveAlert,
