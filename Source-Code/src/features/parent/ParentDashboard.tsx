@@ -1,0 +1,318 @@
+import { useState } from 'react';
+import {
+  Bus,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Clock3,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
+import { useApp } from '@/app/AppContext';
+import { Badge } from '@/components/ui/Badge';
+import { Card } from '@/components/ui/Card';
+import { formatEta, getStudentStatusMeta } from '@/utils/format';
+
+interface ParentDashboardProps {
+  parentEmail: string;
+  onSignOut: () => void;
+}
+
+export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps) {
+  const { students, buses, routes, drivers, settings } = useApp();
+  const linkedStudents = students.filter(
+    (student) => student.parentEmail.toLowerCase() === parentEmail.toLowerCase()
+  );
+  const [selectedStudentId, setSelectedStudentId] = useState(linkedStudents[0]?.id ?? '');
+  const student = linkedStudents.find((item) => item.id === selectedStudentId);
+
+  if (!student) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f4f8fc] px-4 py-10">
+        <Card className="w-full max-w-lg text-center" padding="lg">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-brand-700">
+            <UserRound className="h-6 w-6" />
+          </div>
+          <h1 className="mt-5 text-2xl font-bold tracking-tight text-navy-950">
+            No linked student found
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            We couldn’t find a student profile linked to this email. Please check with your school
+            administrator.
+          </p>
+          <button
+            onClick={onSignOut}
+            className="mt-6 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+          >
+            Return to home
+          </button>
+        </Card>
+      </main>
+    );
+  }
+
+  const bus = buses.find((item) => item.id === student.busId);
+  const route = routes.find((item) => item.id === student.routeId);
+  const driver = bus ? drivers.find((item) => item.id === bus.driverId) : undefined;
+  const campusStop = route?.stops.find(
+    (stop) => stop.name.toLowerCase() === settings.schoolName.toLowerCase()
+  );
+  const studentStatus = getStudentStatusMeta(student.status);
+
+  return (
+    <div className="min-h-screen bg-[#f4f8fc]">
+      <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-navy-900 text-brand-300">
+              <Bus className="h-5 w-5" />
+            </div>
+            <div className="leading-tight">
+              <p className="text-sm font-bold text-navy-950">SchoolRide</p>
+              <p className="text-[11px] font-medium text-slate-500">Parent Portal</p>
+            </div>
+          </div>
+          <button
+            onClick={onSignOut}
+            className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 sm:text-sm"
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-950 via-navy-900 to-[#164e78] px-5 py-7 text-white shadow-card sm:px-8 sm:py-9">
+          <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-sky-400/15 blur-3xl" />
+          <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-200">
+                Parent dashboard
+              </p>
+              <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                Good morning, {student.parentName.split(' ')[0]}
+              </h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+                Here’s the latest for {student.name}’s ride to {settings.schoolName}.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {linkedStudents.length > 1 && (
+                <label className="relative">
+                  <span className="sr-only">Choose a child</span>
+                  <select
+                    value={student.id}
+                    onChange={(event) => setSelectedStudentId(event.target.value)}
+                    className="h-10 appearance-none rounded-xl border border-white/20 bg-white/10 pl-3 pr-9 text-sm font-medium text-white outline-none focus:ring-2 focus:ring-sky-300"
+                  >
+                    {linkedStudents.map((item) => (
+                      <option key={item.id} value={item.id} className="text-navy-900">
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-100" />
+                </label>
+              )}
+              <Badge className={`${studentStatus.bg} ${studentStatus.text}`} dotClassName={studentStatus.dot}>
+                {studentStatus.label}
+              </Badge>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+          <Card className="overflow-hidden" padding="none">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div>
+                <h2 className="text-base font-bold text-navy-950">Today’s ride</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{route?.code} · {route?.name}</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Live trip
+              </span>
+            </div>
+
+            <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+              <div className="rounded-2xl bg-sky-50/80 p-5">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <Clock3 className="h-4 w-4 text-brand-700" />
+                  Next stop arrival
+                </div>
+                <p className="mt-3 text-3xl font-extrabold tracking-tight text-navy-950">
+                  {bus ? formatEta(bus.etaNextStopMin) : 'Unavailable'}
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-600">
+                  {bus?.nextStopName ?? 'Route information unavailable'}
+                </p>
+                <div className="mt-5 flex items-center gap-2 border-t border-sky-100 pt-4 text-xs text-slate-500">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+                  {student.status === 'boarded'
+                    ? `Scheduled school arrival: ${campusStop?.scheduledTime ?? 'See route schedule'}`
+                    : `Pickup: ${student.stopName}`}
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-white p-5">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Boarding status
+                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${studentStatus.bg} ${studentStatus.text}`}>
+                      {student.status === 'boarded' ? <Check className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
+                    </span>
+                    <div>
+                      <p className="font-bold text-navy-950">{studentStatus.label}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {student.status === 'boarded' && student.boardedAt
+                          ? `Checked in at ${student.boardedAt}`
+                          : `Pickup at ${student.stopName}`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                {route && (
+                  <div className="mt-6">
+                    <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-slate-500">
+                      <span>Route progress</span>
+                      <span>{Math.round((bus?.routeProgress ?? 0) * 100)}%</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-brand-500 transition-all"
+                        style={{ width: `${Math.round((bus?.routeProgress ?? 0) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          <Card padding="none" className="overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
+              <h2 className="text-base font-bold text-navy-950">Child profile</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Student and route details</p>
+            </div>
+            <div className="p-5 sm:p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-lg font-bold text-brand-800">
+                  {student.initials}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="truncate text-lg font-bold text-navy-950">{student.name}</h3>
+                  <p className="mt-0.5 text-sm text-slate-500">{student.grade} · Homeroom {student.homeroom}</p>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-4 border-t border-slate-100 pt-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-brand-700">
+                    <Bus className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Assigned bus</p>
+                    <p className="mt-0.5 text-sm font-semibold text-navy-900">{bus?.number ?? 'Not assigned'}</p>
+                  </div>
+                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">
+                    {route?.code ?? '—'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                    <UserRound className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Driver</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-navy-900">{driver?.name ?? 'Driver unavailable'}</p>
+                    {driver?.phone && <p className="mt-0.5 text-xs text-slate-500">{driver.phone}</p>}
+                  </div>
+                  {driver?.phone && (
+                    <a
+                      href={`tel:${driver.phone}`}
+                      aria-label={`Call driver ${driver.name}`}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-brand-200 hover:bg-brand-50 hover:text-brand-700"
+                    >
+                      <Phone className="h-4 w-4" />
+                    </a>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Pickup stop</p>
+                    <p className="mt-0.5 truncate text-sm font-semibold text-navy-900">{student.stopName}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        <Card padding="none" className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <div>
+              <h2 className="text-base font-bold text-navy-950">Your route</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Stops along {route?.name ?? 'the assigned route'}</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              Student updates are shared with your school
+            </span>
+          </div>
+          <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6">
+            {(route?.stops ?? []).map((stop, index) => {
+              const isStudentStop = stop.id === student.stopId;
+              const isCampus = stop.name.toLowerCase() === settings.schoolName.toLowerCase();
+              const isCompleted = stop.status === 'completed';
+
+              return (
+                <div
+                  key={stop.id}
+                  className={`relative rounded-2xl border p-4 ${
+                    isStudentStop
+                      ? 'border-brand-300 bg-brand-50/70'
+                      : isCampus
+                        ? 'border-emerald-200 bg-emerald-50/50'
+                        : 'border-slate-100 bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                      isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {isCompleted ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                    </span>
+                    {isStudentStop && (
+                      <span className="rounded-full bg-brand-100 px-2 py-1 text-[10px] font-bold text-brand-800">
+                        Your stop
+                      </span>
+                    )}
+                    {isCampus && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800">
+                        School
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-3 line-clamp-2 text-sm font-semibold text-navy-900">{stop.name}</p>
+                  <p className="mt-1 text-xs text-slate-500">{stop.scheduledTime}</p>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-2 text-xs text-slate-500">
+          <span>Route status refreshes with the live trip feed.</span>
+          <span>For schedule changes, contact your school transport office.</span>
+        </div>
+      </main>
+    </div>
+  );
+}

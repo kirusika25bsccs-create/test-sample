@@ -13,10 +13,16 @@ import {
 
 interface LoginPageProps {
   onBackToHome: () => void;
-  onLogin: () => void;
+  onLogin: (role: LoginRole, email: string) => void;
 }
 
-const ROLES = [
+export type LoginRole =
+  | 'school-admin'
+  | 'transport-coordinator'
+  | 'driver'
+  | 'parent';
+
+const ROLES: { value: LoginRole; label: string }[] = [
   { value: 'school-admin', label: 'School Administrator' },
   { value: 'transport-coordinator', label: 'Transport Coordinator' },
   { value: 'driver', label: 'Driver' },
@@ -26,14 +32,14 @@ const ROLES = [
 export function LoginPage({ onBackToHome, onLogin }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState(ROLES[1].value);
+  const [role, setRole] = useState<LoginRole>(ROLES[1].value);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [forgotPassword, setForgotPassword] = useState(false);
   const [resetNotice, setResetNotice] = useState('');
 
   const handleLogin = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onLogin();
+    onLogin(role, email.trim());
   };
 
   const handlePasswordReset = (event: FormEvent<HTMLFormElement>) => {
@@ -250,7 +256,10 @@ export function LoginPage({ onBackToHome, onLogin }: LoginPageProps) {
                     <select
                       id="login-role"
                       value={role}
-                      onChange={(event) => setRole(event.target.value)}
+                      onChange={(event) => {
+                        const selectedRole = ROLES.find((option) => option.value === event.target.value);
+                        if (selectedRole) setRole(selectedRole.value);
+                      }}
                       className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-navy-900 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
                     >
                       {ROLES.map((option) => (
