@@ -22,7 +22,7 @@ Source-Code/
     │   ├── alerts/           # Alert center & parent broadcast modal
     │   ├── auth/             # Sign-in form and password recovery UI
     │   ├── dashboard/        # KPI overview, live map preview & weekly chart
-    │   ├── drivers/          # Driver roster, fleet table & trip controls for the driver portal
+    │   ├── drivers/          # Driver roster, assigned route map, pickup order & trip controls
     │   ├── landing/          # Responsive public landing page and demo entry
     │   ├── live-tracking/    # Full live map with telemetry inspector & speed controls
     │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations

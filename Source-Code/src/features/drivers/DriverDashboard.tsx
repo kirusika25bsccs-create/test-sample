@@ -4,7 +4,9 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  ExternalLink,
   MapPin,
+  Navigation,
   Pause,
   Play,
   Route as RouteIcon,
@@ -16,6 +18,7 @@ import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { LeafletFleetMap } from '@/components/map/LeafletFleetMap';
 import { StatCard } from '@/components/ui/StatCard';
 import { getBusStatusMeta, getLocalDateString, getStudentStatusMeta } from '@/utils/format';
 import type { TripSession, TripStatus } from '@/types';
@@ -89,6 +92,14 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
   const nextStop =
     route.stops.find((stop) => stop.name === bus.nextStopName) ??
     route.stops.find((stop) => stop.status === 'next');
+  const nextStopStudents = nextStop
+    ? roster.filter((student) => student.stopId === nextStop.id)
+    : [];
+  const directionsUrl = nextStop
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${nextStop.name}, ${nextStop.address}`
+      )}`
+    : undefined;
   const busStatus = getBusStatusMeta(bus.status);
   const schoolStop = route.stops.find(
     (stop) => stop.name.toLowerCase() === settings.schoolName.toLowerCase()
@@ -373,20 +384,124 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
           </Card>
         </section>
 
+        <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <Card padding="none" className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 className="text-base font-bold text-navy-950">Assigned route map</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {route.code} · {route.name} · Bus position and scheduled stops
+                </p>
+              </div>
+              <Badge className="bg-sky-50 text-sky-700" dotClassName="bg-sky-500">
+                Live route
+              </Badge>
+            </div>
+            <LeafletFleetMap
+              buses={[bus]}
+              routes={[route]}
+              schoolName={settings.schoolName}
+              selectedBusId={bus.id}
+              highlightedStopId={nextStop?.id}
+              showLabels
+              height={340}
+            />
+          </Card>
+
+          <Card className="flex flex-col justify-between border-sky-100 bg-gradient-to-br from-white to-sky-50/70">
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Navigation
+                  </p>
+                  <h2 className="mt-2 text-xl font-bold text-navy-950">
+                    {nextStop?.name ?? bus.nextStopName}
+                  </h2>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-brand-700">
+                  <Navigation className="h-5 w-5" />
+                </span>
+              </div>
+              <p className="mt-2 flex items-start gap-2 text-sm leading-5 text-slate-600">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+                {nextStop?.address ?? 'Stop address unavailable'}
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-white bg-white/80 p-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    ETA
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-navy-950">
+                    {bus.etaNextStopMin <= 0
+                      ? 'Arriving'
+                      : `${bus.etaNextStopMin} min${bus.etaNextStopMin === 1 ? '' : 's'}`}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-white bg-white/80 p-3">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    Scheduled
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-navy-950">
+                    {nextStop?.scheduledTime ?? '—'}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 rounded-xl border border-sky-100 bg-white/80 p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Students at this stop
+                </p>
+                {nextStopStudents.length ? (
+                  <ul className="mt-2 space-y-1.5">
+                    {nextStopStudents.map((student) => (
+                      <li key={student.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-slate-800">{student.name}</span>
+                        <span className="text-slate-500">{student.grade}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-xs text-slate-600">
+                    {nextStop?.name.toLowerCase() === settings.schoolName.toLowerCase()
+                      ? 'School destination'
+                      : 'No students assigned to this stop'}
+                  </p>
+                )}
+              </div>
+            </div>
+            {directionsUrl ? (
+              <a
+                href={directionsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-400/50"
+                aria-label={`Open directions to ${nextStop?.name} in Google Maps`}
+              >
+                <Navigation className="h-4 w-4" />
+                Open directions
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <p className="mt-5 text-xs text-slate-500">Navigation is unavailable for this stop.</p>
+            )}
+          </Card>
+        </section>
+
         <section className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
           <Card padding="none" className="overflow-hidden">
             <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-base font-bold text-navy-950">Route stops</h2>
+              <h2 className="text-base font-bold text-navy-950">Stop-by-stop pickup order</h2>
               <p className="mt-1 text-xs text-slate-500">
                 {route.code} · {route.stops.length} scheduled stops
               </p>
             </div>
             <ol className="divide-y divide-slate-100">
-              {route.stops.map((stop) => {
+              {route.stops.map((stop, index) => {
                 const isNext = stop.name === (nextStop?.name ?? bus.nextStopName);
                 const isCompleted = stop.status === 'completed' && !isNext;
+                const stopStudents = roster.filter((student) => student.stopId === stop.id);
                 return (
-                  <li key={stop.id} className="flex items-center gap-3 px-5 py-3.5">
+                  <li key={stop.id} className="flex items-start gap-3 px-5 py-3.5">
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                         isCompleted
@@ -399,26 +514,50 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                       {isCompleted ? (
                         <CheckCircle2 className="h-4 w-4" />
                       ) : (
-                        <MapPin className="h-4 w-4" />
+                        <span className="text-xs font-bold">{index + 1}</span>
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-800">{stop.name}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">{stop.scheduledTime}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-slate-800">{stop.name}</p>
+                        {isNext && <Badge className="bg-sky-50 text-sky-700">Next stop</Badge>}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {stop.scheduledTime} · {stop.address}
+                      </p>
+                      {stopStudents.length ? (
+                        <ul className="mt-2 space-y-1">
+                            {stopStudents.map((student) => (
+                              <li key={student.id} className="flex items-center gap-2 text-xs">
+                                <Users className="h-3 w-3 shrink-0 text-brand-600" />
+                                <span className="font-medium text-slate-700">{student.name}</span>
+                                <span className="text-slate-400">{student.grade}</span>
+                              </li>
+                            ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-slate-400">
+                            {stop.name.toLowerCase() === settings.schoolName.toLowerCase()
+                              ? 'School destination'
+                              : 'No students assigned'}
+                        </p>
+                      )}
                     </div>
-                    <Badge
-                      className={
-                        isCompleted
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : isNext
-                            ? 'bg-sky-50 text-sky-700'
-                            : stop.status === 'delayed'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-slate-100 text-slate-600'
-                      }
-                    >
-                      {isCompleted ? 'Done' : isNext ? 'Next' : stop.status === 'delayed' ? 'Delayed' : 'Upcoming'}
-                    </Badge>
+                    <span className="shrink-0">
+                      <Badge
+                        className={
+                            isCompleted
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : isNext
+                                ? 'bg-sky-50 text-sky-700'
+                                : stop.status === 'delayed'
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : 'bg-slate-100 text-slate-600'
+                        }
+                      >
+                        {isCompleted ? 'Done' : isNext ? 'Next' : stop.status === 'delayed' ? 'Delayed' : 'Upcoming'}
+                      </Badge>
+                    </span>
                   </li>
                 );
               })}
@@ -447,24 +586,31 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left">
+                <table className="w-full min-w-[700px] text-left">
                   <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
+                      <th className="px-4 py-3">Order</th>
                       <th className="px-5 py-3">Student</th>
                       <th className="px-4 py-3">Pickup stop</th>
+                      <th className="px-4 py-3">Planned time</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-5 py-3">Check-in</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {roster.map((student) => {
+                    {roster.map((student, index) => {
                       const status = getStudentStatusMeta(student.status);
                       const checkIn =
                         student.status === 'dropped-off'
                           ? student.droppedOffAt
                           : student.boardedAt;
+                      const stopIndex = route.stops.findIndex((stop) => stop.id === student.stopId);
+                      const pickupStop = route.stops[stopIndex];
                       return (
                         <tr key={student.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3.5 text-xs font-bold tabular-nums text-brand-700">
+                            {String(index + 1).padStart(2, '0')}
+                          </td>
                           <td className="px-5 py-3.5">
                             <p className="text-sm font-semibold text-slate-900">{student.name}</p>
                             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -472,6 +618,9 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                             </p>
                           </td>
                           <td className="px-4 py-3.5 text-xs text-slate-600">{student.stopName}</td>
+                          <td className="px-4 py-3.5 text-xs tabular-nums text-slate-600">
+                            {pickupStop?.scheduledTime ?? '—'}
+                          </td>
                           <td className="px-4 py-3.5">
                             <Badge className={`${status.bg} ${status.text}`} dotClassName={status.dot}>
                               {status.label}
