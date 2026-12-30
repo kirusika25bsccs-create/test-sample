@@ -15,6 +15,7 @@ import type { NavTab } from '@/types';
 
 interface LandingPageProps {
   onEnterDashboard: (tab?: NavTab) => void;
+  onOpenLogin: () => void;
 }
 
 const APP_NAV_ITEMS: { label: string; tab: NavTab }[] = [
@@ -126,7 +127,7 @@ function SchoolBusIllustration() {
   );
 }
 
-export function LandingPage({ onEnterDashboard }: LandingPageProps) {
+export function LandingPage({ onEnterDashboard, onOpenLogin }: LandingPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const enterDashboard = (tab: NavTab = 'dashboard') => {
@@ -164,7 +165,10 @@ export function LandingPage({ onEnterDashboard }: LandingPageProps) {
 
           <div className="hidden items-center gap-3 md:flex">
             <button
-              onClick={() => enterDashboard()}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenLogin();
+              }}
               className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700"
             >
               Login
@@ -196,7 +200,15 @@ export function LandingPage({ onEnterDashboard }: LandingPageProps) {
                 </button>
               ))}
               <a onClick={() => setMobileMenuOpen(false)} href="#about" className="rounded-xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">About</a>
-              <button onClick={() => enterDashboard()} className="mt-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white">Login</button>
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenLogin();
+                }}
+                className="mt-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white"
+              >
+                Login
+              </button>
             </div>
           </div>
         )}
@@ -312,7 +324,7 @@ export function LandingPage({ onEnterDashboard }: LandingPageProps) {
             SchoolRide Track
           </div>
           <p className="text-xs text-slate-500">A more connected school journey starts here.</p>
-          <button onClick={() => onEnterDashboard()} className="inline-flex items-center gap-1.5 self-start font-semibold text-brand-700 hover:text-brand-800 sm:self-auto">
+          <button onClick={onOpenLogin} className="inline-flex items-center gap-1.5 self-start font-semibold text-brand-700 hover:text-brand-800 sm:self-auto">
             Log in <ArrowUpRight className="h-4 w-4" />
           </button>
         </div>

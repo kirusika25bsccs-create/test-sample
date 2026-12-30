@@ -20,6 +20,7 @@ Source-Code/
     ├── data/                 # Realistic mock fleet, routes, students, drivers & alerts
     ├── features/
     │   ├── alerts/           # Alert center & parent broadcast modal
+    │   ├── auth/             # Sign-in form and password recovery UI
     │   ├── dashboard/        # KPI overview, live map preview & weekly chart
     │   ├── drivers/          # Driver directory & fleet vehicle table
     │   ├── landing/          # Responsive public landing page and demo entry
