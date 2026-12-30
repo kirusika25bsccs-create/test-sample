@@ -43,6 +43,8 @@ interface AppContextValue {
   globalSearch: string;
   setGlobalSearch: (q: string) => void;
   updateStudentStatus: (studentId: string, status: StudentStatus) => void;
+  saveRoute: (route: BusRoute, originalId?: string) => boolean;
+  deleteRoute: (routeId: string) => boolean;
   saveStudent: (student: Student, originalId?: string) => boolean;
   deleteStudent: (studentId: string) => boolean;
   saveBus: (bus: Bus, originalId?: string) => boolean;
@@ -69,7 +71,10 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [buses, setBuses] = useLocalStorage<Bus[]>('schoolride_buses_v1', INITIAL_BUSES);
-  const [routes] = useState<BusRoute[]>(INITIAL_ROUTES);
+  const [routes, setRoutes] = useLocalStorage<BusRoute[]>(
+    'schoolride_routes_v1',
+    INITIAL_ROUTES
+  );
   const [driverProfiles, setDriverProfiles] = useLocalStorage<Driver[]>(
     'schoolride_drivers_v1',
     INITIAL_DRIVERS
@@ -178,6 +183,122 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         bus?.id
       );
     }
+  };
+
+  const saveRoute = (route: BusRoute, originalId?: string): boolean => {
+    const normalizedCode = route.code.trim().toLowerCase();
+    const existingRoute = originalId ? routes.find((item) => item.id === originalId) : undefined;
+    const hasDuplicateCode = routes.some(
+      (item) => item.id !== originalId && item.code.trim().toLowerCase() === normalizedCode
+    );
+    const stopIds = route.stops.map((stop) => stop.id);
+    const stopIdsAreUnique = new Set(stopIds).size === stopIds.length;
+    if (
+      !route.id.trim() ||
+      !normalizedCode ||
+      !route.name.trim() ||
+      !Number.isFinite(route.distanceKm) ||
+      route.distanceKm <= 0 ||
+      !Number.isInteger(route.estimatedDurationMin) ||
+      route.estimatedDurationMin <= 0 ||
+      route.stops.length === 0 ||
+      !stopIdsAreUnique ||
+      route.stops.some(
+        (stop) =>
+          !stop.id.trim() ||
+          !stop.name.trim() ||
+          !stop.address.trim() ||
+          !(stop.pickupTime?.trim() || stop.dropOffTime?.trim() || stop.scheduledTime.trim())
+      ) ||
+      hasDuplicateCode ||
+      (originalId && !existingRoute) ||
+      (!originalId && routes.some((item) => item.id === route.id))
+    ) {
+      return false;
+    }
+
+    const normalizedRoute: BusRoute = {
+      ...route,
+      code: route.code.trim(),
+      name: route.name.trim(),
+      stops: route.stops.map((stop) => ({
+        ...stop,
+        name: stop.name.trim(),
+        address: stop.address.trim(),
+        scheduledTime:
+          stop.pickupTime?.trim() || stop.scheduledTime.trim() || stop.dropOffTime?.trim() || 'Not scheduled',
+        pickupTime: stop.pickupTime?.trim() || undefined,
+        dropOffTime: stop.dropOffTime?.trim() || undefined,
+      })),
+    };
+    const stopsChanged =
+      !existingRoute ||
+      existingRoute.stops.length !== normalizedRoute.stops.length ||
+      existingRoute.stops.some((stop, index) => {
+        const nextStop = normalizedRoute.stops[index];
+        return (
+          !nextStop ||
+          stop.id !== nextStop.id ||
+          stop.name !== nextStop.name ||
+          stop.address !== nextStop.address
+        );
+      });
+
+    setRoutes((prev) =>
+      originalId
+        ? prev.map((item) => (item.id === originalId ? normalizedRoute : item))
+        : [...prev, normalizedRoute]
+    );
+    if (stopsChanged) {
+      const firstPickupStop =
+        normalizedRoute.stops.find(
+          (stop) => stop.name.toLowerCase() !== settings.schoolName.toLowerCase()
+        ) ?? normalizedRoute.stops[0];
+      setStudents((prev) =>
+        prev.map((student) => {
+          if (student.routeId !== normalizedRoute.id) return student;
+          const matchingStop =
+            normalizedRoute.stops.find((stop) => stop.id === student.stopId) ??
+            normalizedRoute.stops.find(
+              (stop) => stop.name.toLowerCase() === student.stopName.toLowerCase()
+            );
+          const stop = matchingStop ?? firstPickupStop;
+          return {
+            ...student,
+            routeId: normalizedRoute.id,
+            stopId: stop.id,
+            stopName: stop.name,
+          };
+        })
+      );
+      setBuses((prev) =>
+        prev.map((bus) =>
+          bus.routeId === normalizedRoute.id
+            ? {
+                ...bus,
+                routeProgress: 0,
+                heading: 0,
+                nextStopName: normalizedRoute.stops[0].name,
+                etaNextStopMin: 0,
+              }
+            : bus
+        )
+      );
+    }
+    return true;
+  };
+
+  const deleteRoute = (routeId: string): boolean => {
+    if (
+      routes.length <= 1 ||
+      !routes.some((route) => route.id === routeId) ||
+      buses.some((bus) => bus.routeId === routeId) ||
+      students.some((student) => student.routeId === routeId)
+    ) {
+      return false;
+    }
+    setRoutes((prev) => prev.filter((route) => route.id !== routeId));
+    return true;
   };
 
   const saveStudent = (student: Student, originalId?: string): boolean => {
@@ -483,6 +604,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemoData = () => {
     setBuses(INITIAL_BUSES);
+    setRoutes(INITIAL_ROUTES);
     setDriverProfiles(INITIAL_DRIVERS);
     setStudents(INITIAL_STUDENTS);
     setTripSessions({});
@@ -516,6 +638,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         globalSearch,
         setGlobalSearch,
         updateStudentStatus,
+        saveRoute,
+        deleteRoute,
         saveStudent,
         deleteStudent,
         saveBus,

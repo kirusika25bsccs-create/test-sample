@@ -27,7 +27,7 @@ Source-Code/
     │   ├── landing/          # Responsive public landing page and demo entry
     │   ├── live-tracking/    # Full live map with telemetry inspector & speed controls
     │   ├── parent/           # Parent trip dashboard, ETA, stop distance and boarding/drop-off confirmations
-    │   ├── routes/           # Route selector & stop-by-stop timeline
+    │   ├── routes/           # Route schedule, stop management & pickup/drop-off times
     │   ├── settings/         # Campus profile, thresholds & simulation preferences
     │   └── students/         # Student management, parent contacts & QR boarding/drop-off verification
     ├── hooks/                # useLiveSimulation & useLocalStorage

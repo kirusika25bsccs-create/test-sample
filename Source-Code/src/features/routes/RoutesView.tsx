@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Clock, MapPin, Navigation, Route as RouteIcon, Users } from 'lucide-react';
+import { Clock, MapPin, Navigation, Route as RouteIcon, Settings2, Users } from 'lucide-react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { RouteManagementModal } from '@/features/routes/RouteManagementModal';
 import { formatEta, getBusStatusMeta } from '@/utils/format';
 
 export function RoutesView() {
-  const { routes, buses, drivers, openBusOnMap } = useApp();
+  const { routes, buses, drivers, students, openBusOnMap, saveRoute, deleteRoute } = useApp();
   const [selectedRouteId, setSelectedRouteId] = useState<string>(routes[0].id);
+  const [routeManagerOpen, setRouteManagerOpen] = useState(false);
 
   const selectedRoute = routes.find((r) => r.id === selectedRouteId) ?? routes[0];
   const assignedBus = buses.find((b) => b.routeId === selectedRoute.id && b.status !== 'maintenance');
@@ -20,9 +22,19 @@ export function RoutesView() {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Route selector list */}
       <div className="space-y-3">
-        <p className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Morning Corridors ({routes.length})
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Bus Routes ({routes.length})
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setRouteManagerOpen(true)}
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            Manage routes
+          </Button>
+        </div>
         {routes.map((route) => {
           const isSelected = route.id === selectedRoute.id;
           const bus = buses.find((b) => b.routeId === route.id && b.status !== 'maintenance');
@@ -163,6 +175,7 @@ export function RoutesView() {
                     : stop.status === 'next'
                       ? { text: 'Next Stop', cls: 'bg-sky-50 text-sky-700' }
                       : { text: 'Upcoming', cls: 'bg-slate-100 text-slate-600' };
+              const pickupTime = stop.pickupTime ?? stop.scheduledTime;
 
               return (
                 <div key={stop.id} className="relative flex gap-4 pb-6 last:pb-0">
@@ -185,8 +198,13 @@ export function RoutesView() {
                     </div>
                     <div className="text-right">
                       <p className="text-xs font-bold text-slate-900 tabular-nums">
-                        {stop.scheduledTime}
+                        Pickup · {pickupTime}
                       </p>
+                      {stop.dropOffTime && (
+                        <p className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                          Drop-off · {stop.dropOffTime}
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-500 tabular-nums">
                         {stop.status === 'completed'
                           ? `${stop.studentCount} boarded`
@@ -200,6 +218,17 @@ export function RoutesView() {
           </div>
         </div>
       </Card>
+      {routeManagerOpen && (
+        <RouteManagementModal
+          routes={routes}
+          buses={buses}
+          students={students}
+          onSave={saveRoute}
+          onDelete={deleteRoute}
+          onClose={() => setRouteManagerOpen(false)}
+          onRouteSaved={setSelectedRouteId}
+        />
+      )}
     </div>
   );
 }

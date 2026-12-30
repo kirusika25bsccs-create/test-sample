@@ -367,7 +367,10 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                 <div>
                   <p className="text-xs font-medium text-slate-500">School arrival</p>
                   <p className="mt-1 text-lg font-bold text-navy-950">
-                    {schoolStop?.scheduledTime ?? 'See route schedule'}
+                    {schoolStop?.dropOffTime ??
+                      schoolStop?.pickupTime ??
+                      schoolStop?.scheduledTime ??
+                      'See route schedule'}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">{settings.schoolName}</p>
                 </div>
@@ -377,7 +380,11 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
               <div className="flex items-center justify-between gap-3 text-xs">
                 <span className="text-slate-500">Today’s route schedule</span>
                 <span className="font-semibold text-slate-700">
-                  {route.stops[0]?.scheduledTime ?? '—'} – {schoolStop?.scheduledTime ?? '—'}
+                  {route.stops[0]?.pickupTime ?? route.stops[0]?.scheduledTime ?? '—'} –{' '}
+                  {schoolStop?.dropOffTime ??
+                    schoolStop?.pickupTime ??
+                    schoolStop?.scheduledTime ??
+                    '—'}
                 </span>
               </div>
             </div>
@@ -443,8 +450,13 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                     Scheduled
                   </p>
                   <p className="mt-1 text-sm font-bold text-navy-950">
-                    {nextStop?.scheduledTime ?? '—'}
+                    {nextStop?.pickupTime ?? nextStop?.scheduledTime ?? '—'}
                   </p>
+                  {nextStop?.dropOffTime && (
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Drop-off {nextStop.dropOffTime}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="mt-4 rounded-xl border border-sky-100 bg-white/80 p-3">
@@ -523,7 +535,8 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                         {isNext && <Badge className="bg-sky-50 text-sky-700">Next stop</Badge>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {stop.scheduledTime} · {stop.address}
+                        Pickup {stop.pickupTime ?? stop.scheduledTime}
+                        {stop.dropOffTime ? ` · Drop-off ${stop.dropOffTime}` : ''} · {stop.address}
                       </p>
                       {stopStudents.length ? (
                         <ul className="mt-2 space-y-1">
@@ -619,7 +632,7 @@ export function DriverDashboard({ driverEmail, onSignOut }: DriverDashboardProps
                           </td>
                           <td className="px-4 py-3.5 text-xs text-slate-600">{student.stopName}</td>
                           <td className="px-4 py-3.5 text-xs tabular-nums text-slate-600">
-                            {pickupStop?.scheduledTime ?? '—'}
+                            {pickupStop?.pickupTime ?? pickupStop?.scheduledTime ?? '—'}
                           </td>
                           <td className="px-4 py-3.5">
                             <Badge className={`${status.bg} ${status.text}`} dotClassName={status.dot}>

@@ -5,13 +5,16 @@ import {
   CheckCircle2,
   Clock3,
   ShieldCheck,
+  Route as RouteIcon,
   Users,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
+import { RouteManagementModal } from '@/features/routes/RouteManagementModal';
 import { getLocalDateString } from '@/utils/format';
 import type { TripStatus } from '@/types';
 
@@ -52,7 +55,17 @@ function formatToday(): string {
 }
 
 export function AdminDashboard({ onSignOut }: AdminDashboardProps) {
-  const { buses, drivers, students, routes, settings, tripSessions } = useApp();
+  const {
+    buses,
+    drivers,
+    students,
+    routes,
+    settings,
+    tripSessions,
+    saveRoute,
+    deleteRoute,
+  } = useApp();
+  const [routeManagerOpen, setRouteManagerOpen] = useState(false);
   const today = getLocalDateString();
   const todaysSessions = Object.values(tripSessions).filter((session) => session.tripDate === today);
   const activeTrips = todaysSessions.filter(
@@ -98,10 +111,16 @@ export function AdminDashboard({ onSignOut }: AdminDashboardProps) {
               </h1>
               <p className="mt-2 text-sm text-slate-300">{settings.schoolName}</p>
             </div>
-            <p className="flex items-center gap-2 text-sm text-slate-300">
-              <CalendarDays className="h-4 w-4 text-sky-200" />
-              {formatToday()}
-            </p>
+            <div className="flex flex-col items-start gap-3 sm:items-end">
+              <p className="flex items-center gap-2 text-sm text-slate-300">
+                <CalendarDays className="h-4 w-4 text-sky-200" />
+                {formatToday()}
+              </p>
+              <Button variant="secondary" size="sm" onClick={() => setRouteManagerOpen(true)}>
+                <RouteIcon className="h-4 w-4" />
+                Manage routes
+              </Button>
+            </div>
           </div>
         </section>
 
@@ -219,6 +238,16 @@ export function AdminDashboard({ onSignOut }: AdminDashboardProps) {
           </div>
         </Card>
       </main>
+      {routeManagerOpen && (
+        <RouteManagementModal
+          routes={routes}
+          buses={buses}
+          students={students}
+          onSave={saveRoute}
+          onDelete={deleteRoute}
+          onClose={() => setRouteManagerOpen(false)}
+        />
+      )}
     </div>
   );
 }

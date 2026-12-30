@@ -480,7 +480,12 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                 <div className="mt-5 flex items-center gap-2 border-t border-sky-100 pt-4 text-xs text-slate-500">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-700" />
                   {student.status === 'boarded'
-                    ? `Scheduled school arrival: ${campusStop?.scheduledTime ?? 'See route schedule'}`
+                    ? `Scheduled school arrival: ${
+                        campusStop?.dropOffTime ??
+                        campusStop?.pickupTime ??
+                        campusStop?.scheduledTime ??
+                        'See route schedule'
+                      }`
                     : student.status === 'waiting'
                       ? `Pickup: ${student.stopName}`
                       : student.status === 'dropped-off'
@@ -657,7 +662,10 @@ export function ParentDashboard({ parentEmail, onSignOut }: ParentDashboardProps
                     )}
                   </div>
                   <p className="mt-3 line-clamp-2 text-sm font-semibold text-navy-900">{stop.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">{stop.scheduledTime}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Pickup {stop.pickupTime ?? stop.scheduledTime}
+                    {stop.dropOffTime ? ` · Drop-off ${stop.dropOffTime}` : ''}
+                  </p>
                 </div>
               );
             })}

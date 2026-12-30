@@ -35,6 +35,8 @@ export interface RouteStop {
   address: string;
   position: MapPoint;
   scheduledTime: string;
+  pickupTime?: string;
+  dropOffTime?: string;
   etaMinutes: number;
   studentCount: number;
   status: 'completed' | 'next' | 'upcoming' | 'delayed';
